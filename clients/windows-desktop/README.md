@@ -4,7 +4,7 @@ This is a native Windows desktop companion for the existing Freefall agent. It u
 
 ## Implemented in this branch
 
-- Native Windows Forms desktop application.
+- Native Windows Forms desktop application with its own Freefall icon, tray icon, and crash diagnostics.
 - Task entry and execution using the existing Rust Windows client.
 - Dry-run, Guide and Background/private-app modes using the Windows capture and UI Automation backends.
 - Drive mode with an explicit warning/consent step. Drive currently uses the project's Python Windows CLI live runner because the Rust Windows client still refuses Drive until its own consent handshake is implemented.
@@ -15,7 +15,7 @@ This is a native Windows desktop companion for the existing Freefall agent. It u
 - Live stdout/stderr, stop control, execution time limit and persistent desktop preferences.
 - NVIDIA GPU detection through `nvidia-smi`. Actual acceleration is performed by the selected model runtime (for example, Ollama or vLLM configured with CUDA); the desktop app does not install drivers or CUDA.
 
-## Build the desktop app
+Startup failures are written to `%LOCALAPPDATA%\\Freefall\\Logs\\desktop.log` and shown in a visible error dialog. The MSI validation launches the installed GUI and verifies that its main window is created, not just that the executable exists.\n\n## Build the desktop app
 
 Requires Windows 10/11 and .NET 8 SDK:
 
