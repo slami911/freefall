@@ -683,6 +683,16 @@ internal sealed class MainForm : Form
             }
             catch { }
         }
+        settings.ClientPath ??= "";
+        settings.Mode ??= "dry-run";
+        settings.PrivateApp ??= "";
+        settings.Provider ??= "openrouter";
+        settings.Model ??= "google/gemini-3.1-flash-lite";
+        settings.Decider ??= "local";
+        settings.Stt ??= "openai:gpt-4o-mini-transcribe";
+        settings.SttLanguage ??= "";
+        settings.SttBaseUrl ??= "";
+        settings.BaseUrl ??= "";
         clientPathBox.Text = settings.ClientPath;
     }
 
