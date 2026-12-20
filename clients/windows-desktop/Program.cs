@@ -195,17 +195,18 @@ internal sealed class MainForm : Form
                 Program.WriteTrace("Explorer shell not present; tray icon skipped.");
                 return;
             }
-            trayIcon = new NotifyIcon();
-        var menu = new ContextMenuStrip();
-        menu.Items.Add("Open Freefall", null, (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); });
-        menu.Items.Add("Talk (Ctrl+Shift+Space)", null, (_, _) => StartVoiceFromShortcut());
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => Close());
-        trayIcon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
-        trayIcon.Text = "Freefall Desktop";
-        trayIcon.ContextMenuStrip = menu;
-        trayIcon.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
-        trayIcon.Visible = true;
+            var tray = new NotifyIcon();
+            trayIcon = tray;
+            var menu = new ContextMenuStrip();
+            menu.Items.Add("Open Freefall", null, (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); });
+            menu.Items.Add("Talk (Ctrl+Shift+Space)", null, (_, _) => StartVoiceFromShortcut());
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Exit", null, (_, _) => Close());
+            tray.Icon = LoadAppIcon();
+            tray.Text = "Freefall Desktop";
+            tray.ContextMenuStrip = menu;
+            tray.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
+            tray.Visible = true;
         }
         catch (Exception ex)
         {
