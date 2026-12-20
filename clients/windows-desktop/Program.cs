@@ -81,7 +81,7 @@ internal static class Program
         catch { }
     }
 
-    private static void WriteLog(string source, Exception ex)
+    internal static void WriteLog(string source, Exception ex)
     {
         try
         {
