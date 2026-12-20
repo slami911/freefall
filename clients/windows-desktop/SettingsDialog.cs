@@ -142,6 +142,7 @@ internal sealed class SettingsDialog : Form
         language.Text = settings.SttLanguage;
         baseUrl.Text = settings.BaseUrl;
         speechBaseUrl.Text = settings.SttBaseUrl;
+        SpeechProviderChanged();
         var env = CurrentProvider.Env;
         var exists = env.Length > 0 && WindowsCredentialStore.Read(env) is not null;
         keyState.Text = exists ? "A key is already saved securely for this provider." : "No key saved for this provider.";
