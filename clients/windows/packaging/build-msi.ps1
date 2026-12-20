@@ -62,6 +62,16 @@ try {
 }
 Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\freefall-windows.exe") -Destination (Join-Path $Stage "bin")
 
+Write-Host "1b/4 native Windows desktop application"
+$DesktopProject = Join-Path $Root "clients\windows-desktop\Freefall.Desktop.csproj"
+if (-not (Test-Path -LiteralPath $DesktopProject)) { throw "Windows desktop project is missing: $DesktopProject" }
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw ".NET 8 SDK is required to package Freefall Desktop." }
+$DesktopStage = Join-Path $Stage "desktop"
+New-Item -ItemType Directory -Force -Path $DesktopStage | Out-Null
+dotnet publish $DesktopProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $DesktopStage
+if ($LASTEXITCODE -ne 0) { throw "Freefall Desktop publish failed" }
+if (-not (Test-Path -LiteralPath (Join-Path $DesktopStage "Freefall.Desktop.exe"))) { throw "Freefall Desktop executable was not published" }
+
 Write-Host "2/4 python.org embeddable Python $PythonVersion, checked and signed"
 $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-embed-amd64.zip"
 $Archive = Join-Path $Out "python-embed.zip"
