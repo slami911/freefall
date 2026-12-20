@@ -718,6 +718,7 @@ internal sealed class MainForm : Form
         var runsDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Freefall", "runs");
+        Directory.CreateDirectory(runsDirectory);
         var start = new ProcessStartInfo(python)
         {
             UseShellExecute = false,
