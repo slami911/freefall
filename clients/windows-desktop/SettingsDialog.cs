@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 
 namespace Freefall.Desktop;
 
@@ -167,7 +165,6 @@ internal sealed class SettingsDialog : Form
                 if (p.Env.Length > 0 && !string.IsNullOrWhiteSpace(key.Text)) WindowsCredentialStore.Save(p.Env, key.Text.Trim());
                 if (!string.IsNullOrWhiteSpace(openAiKey.Text)) WindowsCredentialStore.Save("OPENAI_API_KEY", openAiKey.Text.Trim());
             }
-            WriteConfig(settings);
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -177,25 +174,4 @@ internal sealed class SettingsDialog : Form
         }
     }
 
-    internal static void WriteConfig(AppSettings s)
-    {
-        var providerSpec = s.Provider == "chatgpt" ? "chatgpt:" : s.Provider + ":" + s.Model;
-        var deciderSpec = s.Decider switch { "openai" => "openai:gpt-6-luna", "same" => providerSpec, _ => "local" };
-        var sb = new StringBuilder();
-        sb.AppendLine("# Managed by Freefall Desktop. API keys are stored separately in Windows Credential Manager.");
-        sb.AppendLine($"provider = {Toml(providerSpec)}");
-        sb.AppendLine($"decider = {Toml(deciderSpec)}");
-        sb.AppendLine($"stt = {Toml(s.Stt)}");
-        sb.AppendLine($"stt_language = {Toml(s.SttLanguage)}");
-        sb.AppendLine($"max_seconds = {Math.Clamp(s.Seconds, 15, 3600)}.0");
-        sb.AppendLine("risk_check = \"mutating\"");
-        sb.AppendLine("confirmations = true");
-        if (s.Provider is "ollama" or "lmstudio" or "vllm" or "openai-compatible")
-            sb.AppendLine($"base_urls = {{ {s.Provider} = {Toml(s.BaseUrl)} }}");
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "freefall", "config.toml");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-    }
-
-    private static string Toml(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n") + "\"";
 }
