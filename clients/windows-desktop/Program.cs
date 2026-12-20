@@ -1,0 +1,313 @@
+using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using System.Text.Json;
+
+namespace Freefall.Desktop;
+
+internal sealed class AppSettings
+{
+    public string ClientPath { get; set; } = "";
+    public string Mode { get; set; } = "dry-run";
+    public string PrivateApp { get; set; } = "";
+    public int Seconds { get; set; } = 180;
+}
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        Application.Run(new MainForm());
+    }
+}
+
+internal sealed class MainForm : Form
+{
+    private readonly string settingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Freefall", "desktop.json");
+    private AppSettings settings = new();
+    private readonly TextBox taskBox = new();
+    private readonly ComboBox modeBox = new();
+    private readonly TextBox appBox = new();
+    private readonly NumericUpDown secondsBox = new();
+    private readonly TextBox clientPathBox = new();
+    private readonly RichTextBox output = new();
+    private readonly Label status = new();
+    private readonly Label gpuStatus = new();
+    private readonly Button runButton = new();
+    private readonly Button stopButton = new();
+    private Process? activeProcess;
+
+    private static readonly Color Back = Color.FromArgb(14, 17, 24);
+    private static readonly Color Panel = Color.FromArgb(23, 28, 38);
+    private static readonly Color Field = Color.FromArgb(31, 38, 51);
+    private static readonly Color Accent = Color.FromArgb(120, 100, 255);
+    private static readonly Color Muted = Color.FromArgb(151, 163, 184);
+    private static readonly Color White = Color.FromArgb(239, 242, 249);
+
+    public MainForm()
+    {
+        Text = "Freefall";
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(780, 680);
+        Size = new Size(980, 790);
+        BackColor = Back;
+        ForeColor = White;
+        Font = new Font("Segoe UI", 10);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        DoubleBuffered = true;
+
+        LoadSettings();
+        BuildInterface();
+        RefreshGpuStatus();
+        FormClosing += (_, _) => { SaveSettings(); StopProcess(); };
+    }
+
+    private void BuildInterface()
+    {
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(26), BackColor = Back };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 245));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        Controls.Add(root);
+
+        var header = new Panel { Dock = DockStyle.Fill, BackColor = Back };
+        var title = new Label { Text = "freefall", Font = new Font("Segoe UI Semibold", 27, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(0, 0) };
+        var subtitle = new Label { Text = "DESKTOP AGENT  •  WINDOWS", ForeColor = Muted, Font = new Font("Segoe UI", 9, FontStyle.Bold), AutoSize = true, Location = new Point(3, 45) };
+        gpuStatus.Text = "Checking NVIDIA GPU…";
+        gpuStatus.ForeColor = Muted;
+        gpuStatus.AutoSize = true;
+        gpuStatus.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        gpuStatus.Location = new Point(650, 20);
+        header.Controls.AddRange([title, subtitle, gpuStatus]);
+        root.Controls.Add(header, 0, 0);
+
+        var taskPanel = Card();
+        taskPanel.Dock = DockStyle.Fill;
+        var taskLabel = LabelText("WHAT SHOULD I DO?");
+        taskLabel.Location = new Point(18, 16);
+        taskPanel.Controls.Add(taskLabel);
+        taskBox.Multiline = true;
+        taskBox.AcceptsReturn = true;
+        taskBox.ScrollBars = ScrollBars.Vertical;
+        taskBox.PlaceholderText = "Describe a task… e.g. Open Notepad and write a short note.";
+        StyleField(taskBox);
+        taskBox.Location = new Point(18, 45);
+        taskBox.Size = new Size(870, 82);
+        taskBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        taskPanel.Controls.Add(taskBox);
+
+        var modeLabel = LabelText("MODE");
+        modeLabel.Location = new Point(18, 145);
+        taskPanel.Controls.Add(modeLabel);
+        modeBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        modeBox.Items.AddRange(["Dry run (safe preview)", "Guide (you perform actions)", "Background (selected app only)"]);
+        modeBox.SelectedIndex = Math.Max(0, Array.IndexOf(new[] { "dry-run", "guide", "background" }, settings.Mode));
+        StyleCombo(modeBox);
+        modeBox.Location = new Point(18, 168);
+        modeBox.Size = new Size(280, 34);
+        modeBox.SelectedIndexChanged += (_, _) => UpdateModeVisibility();
+        taskPanel.Controls.Add(modeBox);
+
+        var appLabel = LabelText("TARGET APP");
+        appLabel.Location = new Point(320, 145);
+        taskPanel.Controls.Add(appLabel);
+        StyleField(appBox);
+        appBox.PlaceholderText = "e.g. notepad";
+        appBox.Text = settings.PrivateApp;
+        appBox.Location = new Point(320, 168);
+        appBox.Size = new Size(210, 34);
+        taskPanel.Controls.Add(appBox);
+
+        var timeLabel = LabelText("TIME LIMIT");
+        timeLabel.Location = new Point(550, 145);
+        taskPanel.Controls.Add(timeLabel);
+        secondsBox.Minimum = 15;
+        secondsBox.Maximum = 3600;
+        secondsBox.Increment = 15;
+        secondsBox.Value = Math.Clamp(settings.Seconds, 15, 3600);
+        secondsBox.Location = new Point(550, 168);
+        secondsBox.Size = new Size(105, 34);
+        secondsBox.BackColor = Field;
+        secondsBox.ForeColor = White;
+        secondsBox.BorderStyle = BorderStyle.FixedSingle;
+        taskPanel.Controls.Add(secondsBox);
+        root.Controls.Add(taskPanel, 0, 1);
+
+        var outputPanel = Card();
+        outputPanel.Dock = DockStyle.Fill;
+        var outTitle = LabelText("ACTIVITY");
+        outTitle.Location = new Point(18, 15);
+        outputPanel.Controls.Add(outTitle);
+        output.Dock = DockStyle.Fill;
+        output.BackColor = Color.FromArgb(10, 13, 19);
+        output.ForeColor = Color.FromArgb(205, 215, 231);
+        output.BorderStyle = BorderStyle.None;
+        output.Font = new Font("Cascadia Mono", 9.5f);
+        output.ReadOnly = true;
+        outputPanel.Controls.Add(output);
+        output.Location = new Point(18, 42);
+        output.Size = new Size(870, 300);
+        output.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        root.Controls.Add(outputPanel, 0, 2);
+
+        var footer = new Panel { Dock = DockStyle.Fill, BackColor = Back };
+        status.Text = "Ready";
+        status.ForeColor = Muted;
+        status.AutoSize = true;
+        status.Location = new Point(2, 14);
+        footer.Controls.Add(status);
+        stopButton.Text = "STOP";
+        StyleButton(stopButton, Color.FromArgb(61, 42, 49));
+        stopButton.Size = new Size(100, 38);
+        stopButton.Location = new Point(630, 4);
+        stopButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        stopButton.Enabled = false;
+        stopButton.Click += (_, _) => StopProcess();
+        footer.Controls.Add(stopButton);
+        runButton.Text = "RUN TASK  →";
+        StyleButton(runButton, Accent);
+        runButton.Size = new Size(150, 38);
+        runButton.Location = new Point(740, 4);
+        runButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        runButton.Click += async (_, _) => await RunTaskAsync();
+        footer.Controls.Add(runButton);
+        root.Controls.Add(footer, 0, 3);
+
+        UpdateModeVisibility();
+        Resize += (_, _) => {
+            taskBox.Width = taskPanel.Width - 36;
+            output.Width = outputPanel.Width - 36;
+            output.Height = outputPanel.Height - 58;
+            gpuStatus.Left = Math.Max(450, header.Width - gpuStatus.Width - 4);
+            stopButton.Left = footer.Width - 250;
+            runButton.Left = footer.Width - 140;
+        };
+        root.PerformLayout();
+    }
+
+    private async Task RunTaskAsync()
+    {
+        var task = taskBox.Text.Trim();
+        if (task.Length == 0) { MessageBox.Show(this, "Enter a task first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        var client = ResolveClient();
+        if (client is null)
+        {
+            MessageBox.Show(this, "Could not find freefall-windows.exe. Install Freefall or choose the executable in Settings.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", _ => "dry-run" };
+        if (mode == "background" && string.IsNullOrWhiteSpace(appBox.Text))
+        {
+            MessageBox.Show(this, "Background mode requires a target app name, for example: notepad.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        SaveSettings();
+        output.Clear();
+        AppendOutput("Starting Freefall…\r\n");
+        var start = new ProcessStartInfo(client) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add("--text"); start.ArgumentList.Add(task);
+        start.ArgumentList.Add("--mode"); start.ArgumentList.Add(mode);
+        start.ArgumentList.Add("--seconds"); start.ArgumentList.Add(((int)secondsBox.Value).ToString());
+        if (mode == "background") { start.ArgumentList.Add("--private"); start.ArgumentList.Add(appBox.Text.Trim()); }
+
+        try
+        {
+            activeProcess = new Process { StartInfo = start, EnableRaisingEvents = true };
+            activeProcess.OutputDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(() => AppendOutput(e.Data + Environment.NewLine)); };
+            activeProcess.ErrorDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(() => AppendOutput("[!] " + e.Data + Environment.NewLine)); };
+            activeProcess.Exited += (_, _) => BeginInvoke(() =>
+            {
+                var code = activeProcess?.ExitCode ?? -1;
+                AppendOutput($"\r\nProcess finished (exit code {code}).\r\n");
+                status.Text = code == 0 ? "Task finished" : "Task stopped or failed";
+                status.ForeColor = code == 0 ? Color.LightGreen : Color.Orange;
+                SetBusy(false);
+                activeProcess?.Dispose();
+                activeProcess = null;
+            });
+            activeProcess.Start();
+            activeProcess.BeginOutputReadLine();
+            activeProcess.BeginErrorReadLine();
+            SetBusy(true);
+            status.Text = "Running…";
+            status.ForeColor = Color.LightGreen;
+        }
+        catch (Exception ex)
+        {
+            AppendOutput("Failed to start: " + ex.Message + Environment.NewLine);
+            SetBusy(false);
+        }
+        await Task.CompletedTask;
+    }
+
+    private void StopProcess()
+    {
+        try { if (activeProcess is { HasExited: false }) activeProcess.Kill(true); }
+        catch (Exception ex) { AppendOutput("Stop: " + ex.Message + Environment.NewLine); }
+    }
+
+    private void SetBusy(bool busy) { runButton.Enabled = !busy; stopButton.Enabled = busy; }
+    private void AppendOutput(string line) { if (!IsDisposed) { output.AppendText(line); output.SelectionStart = output.TextLength; output.ScrollToCaret(); } }
+    private Panel Card() => new() { BackColor = Panel, Padding = new Padding(18), Margin = new Padding(0) };
+    private Label LabelText(string value) => new() { Text = value, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) };
+    private void StyleField(TextBox box) { box.BackColor = Field; box.ForeColor = White; box.BorderStyle = BorderStyle.FixedSingle; box.Font = new Font("Segoe UI", 10); box.Padding = new Padding(8); }
+    private void StyleCombo(ComboBox box) { box.BackColor = Field; box.ForeColor = White; box.FlatStyle = FlatStyle.Flat; }
+    private void StyleButton(Button button, Color color) { button.BackColor = color; button.ForeColor = Color.White; button.FlatStyle = FlatStyle.Flat; button.FlatAppearance.BorderSize = 0; button.Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold); button.Cursor = Cursors.Hand; }
+
+    private void UpdateModeVisibility()
+    {
+        var bg = modeBox.SelectedIndex == 2;
+        appBox.Enabled = bg;
+        appBox.BackColor = bg ? Field : Panel;
+    }
+
+    private string? ResolveClient()
+    {
+        var candidates = new List<string>();
+        if (!string.IsNullOrWhiteSpace(clientPathBox.Text)) candidates.Add(clientPathBox.Text);
+        candidates.Add(Path.Combine(AppContext.BaseDirectory, "bin", "freefall-windows.exe"));
+        candidates.Add(Path.Combine(AppContext.BaseDirectory, "freefall-windows.exe"));
+        var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        candidates.Add(Path.Combine(pf, "Freefall", "bin", "freefall-windows.exe"));
+        candidates.Add(Path.Combine(pf, "Freefall", "freefall-windows.exe"));
+        var path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var folder in path.Split(Path.PathSeparator)) candidates.Add(Path.Combine(folder.Trim(), "freefall-windows.exe"));
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private void LoadSettings()
+    {
+        try { if (File.Exists(settingsPath)) settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(settingsPath)) ?? new(); }
+        catch { settings = new(); }
+        clientPathBox.Text = settings.ClientPath;
+    }
+
+    private void SaveSettings()
+    {
+        settings.Mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", _ => "dry-run" };
+        settings.PrivateApp = appBox.Text.Trim();
+        settings.Seconds = (int)secondsBox.Value;
+        settings.ClientPath = clientPathBox.Text.Trim();
+        try { Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!); File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true })); }
+        catch { }
+    }
+
+    private void RefreshGpuStatus()
+    {
+        try
+        {
+            var start = new ProcessStartInfo("nvidia-smi", "--query-gpu=name --format=csv,noheader") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+            using var p = Process.Start(start);
+            if (p is null) throw new Exception();
+            var name = p.StandardOutput.ReadToEnd().Trim();
+            p.WaitForExit(1500);
+            gpuStatus.Text = p.ExitCode == 0 && name.Length > 0 ? "NVIDIA  •  " + name : "NVIDIA GPU not detected";
+            gpuStatus.ForeColor = p.ExitCode == 0 && name.Length > 0 ? Color.LightGreen : Muted;
+        }
+        catch { gpuStatus.Text = "NVIDIA GPU not detected"; gpuStatus.ForeColor = Muted; }
+    }
+}
