@@ -1,46 +1,61 @@
 # Freefall Desktop for Windows
 
-This is a native Windows desktop companion for the existing Freefall agent. It uses the project's Rust Windows client and Python brain; it is not a replacement agent or a reimplementation of the planner.
+A native Windows companion for the Freefall agent. It reuses the repository's Rust Windows client and Python brain instead of implementing a second planner.
 
-## Implemented in this branch
+## Included
 
-- Native Windows Forms desktop application with its own Freefall icon, tray icon, and crash diagnostics.
-- Task entry and execution using the existing Rust Windows client.
-- Dry-run, Guide and Background/private-app modes using the Windows capture and UI Automation backends.
-- Drive mode with an explicit warning/consent step. Drive currently uses the project's Python Windows CLI live runner because the Rust Windows client still refuses Drive until its own consent handshake is implemented.
-- Microphone recording through Windows audio capture (NAudio), then OpenAI speech-to-text. The recognized text is passed into the same Freefall task flow.
-- Provider/model settings for OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Ollama, LM Studio, vLLM, OpenAI-compatible servers and ChatGPT/Codex CLI.
-- Provider keys stored in Windows Credential Manager, not in the JSON preferences or TOML configuration.
-- Speech language and local server URL settings.
-- Live stdout/stderr, stop control, execution time limit and persistent desktop preferences.
-- NVIDIA GPU detection through `nvidia-smi`. Actual acceleration is performed by the selected model runtime (for example, Ollama or vLLM configured with CUDA); the desktop app does not install drivers or CUDA.
+- Native Windows desktop application with a dedicated Freefall icon, Start-menu shortcut, system-tray menu and global `Ctrl+Shift+Space` voice shortcut.
+- First-run setup for provider, model, credentials and speech backend.
+- Dry run, Guide, Background/private-app and Drive modes.
+- Explicit per-run consent before screen capture; the dialog explains which screen or app is shared, the selected provider, and whether real mouse/keyboard control is enabled.
+- Live task output, stop control, time limits and saved desktop preferences.
+- Provider settings for OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Ollama, LM Studio, vLLM, OpenAI-compatible servers and ChatGPT/Codex CLI.
+- API keys stored in Windows Credential Manager, not in JSON preferences or TOML files.
+- Voice recording with NAudio and transcription through Freefall's speech backends: OpenAI, Gemini, DeepSeek ASR, a local Whisper server, or an OpenAI-compatible speech endpoint. Speech model and endpoint can be configured separately from the planner.
+- Startup diagnostics and runtime checks. A fatal startup error is shown in a dialog and written to `%LOCALAPPDATA%\Freefall\Logs\desktop.log`.
+- NVIDIA detection through `nvidia-smi`. GPU acceleration is provided by the chosen local model runtime, not by the desktop shell.
 
-On first launch, Freefall opens setup so you can select a provider, model, API key and speech backend. Startup failures are written to `%LOCALAPPDATA%\\Freefall\\Logs\\desktop.log` and shown in a visible error dialog. The MSI validation launches the installed GUI and verifies that its main window is created, not just that the executable exists.\n\n## Build the desktop app
+## Requirements and optional runtimes
 
-Requires Windows 10/11 and .NET 8 SDK:
+- Windows 10 or Windows 11, x64.
+- The MSI includes the Freefall Windows client, its bundled Python brain and the .NET desktop application. A separate .NET installation is not required to run the MSI build.
+- Cloud providers require their own API key and may charge for usage.
+- Ollama, LM Studio and vLLM are external local model servers; they are not bundled. Install and start one, download a model it supports, then select its local endpoint in Settings.
+- A local Whisper server is also external. The app can send audio to its loopback endpoint, but does not install the Whisper server or its speech model.
+- NVIDIA acceleration requires a compatible NVIDIA GPU, current driver and a model runtime built with the appropriate GPU support. The app does not install NVIDIA drivers, CUDA, Ollama, or model weights.
+
+## Build
+
+Requires the .NET 8 SDK:
 
 ```powershell
 cd clients\windows-desktop
 .\Build-Windows.ps1
 ```
 
-## Build the complete MSI
-
-The full MSI build now publishes the desktop companion into the install tree and adds a Start-menu shortcut:
+To build the complete MSI, use:
 
 ```powershell
 pwsh clients\windows\packaging\build-msi.ps1
 ```
 
-The existing packaging script also builds the Rust client and stages the bundled Python brain and its pinned dependencies. It requires Rust, .NET 8 SDK, a matching host Python, WiX 5.0.2 and network access to fetch the pinned Python runtime and wheels.
+The complete build also requires Rust, a matching host Python, WiX 5.0.2 and network access to retrieve the pinned Python runtime and wheels.
 
-## Configuration and data
+## Data locations
 
-- Desktop preferences: `%APPDATA%\Freefall\desktop.json`.
-- Model and speech preferences: `%APPDATA%\Freefall\desktop.json`; the app passes them as per-process Freefall environment overrides and leaves any existing user `config.toml` untouched.
+- Preferences: `%APPDATA%\Freefall\desktop.json`.
 - API credentials: Windows Credential Manager entries prefixed with `Freefall/`.
-- Task logs and brain data remain in Freefall's normal user data locations.
+- Startup log: `%LOCALAPPDATA%\Freefall\Logs\desktop.log`.
+- The app passes selected settings to each Freefall process through environment overrides and does not overwrite an existing user `config.toml`.
 
-## Not yet at macOS feature parity
+## Current limitations
 
-The current branch is a functional Windows companion milestone, not a claim of 100% feature parity. Remaining work includes continuous push-to-talk/global hotkeys, native Windows Live multimodal sessions, native Drive consent integration in the Rust client, local Parakeet/Canary/Whisper speech-model management, app-specific notes/history UI, updater, first-run onboarding and a complete permission/diagnostics wizard. These should be added and tested before calling the Windows app production-ready.
+This is a working Windows companion, not yet 100% feature-equivalent to the macOS app:
+
+- The global shortcut opens a recording dialog; continuous, interruptible full-duplex Live voice is not implemented in this desktop shell.
+- Native Windows Live multimodal sessions are not yet exposed in the UI.
+- Drive mode uses the Python Windows CLI after the desktop consent dialog; the Rust Windows client does not yet own the full Drive consent flow.
+- On-device Parakeet/Canary/Whisper model installation and management are not included in the MSI. A separate local Whisper server can be configured.
+- Rich task history, app-specific notes, an in-app updater and a complete diagnostics/permissions wizard remain future work.
+
+The MSI validation now launches the installed GUI in smoke-test mode, checks that its main window appears, verifies the embedded icon and required runtime files, and then uninstalls it. This is stronger than merely checking that the MSI installed files and shortcuts.
