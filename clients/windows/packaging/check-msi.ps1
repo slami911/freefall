@@ -37,7 +37,8 @@ $Logs = Split-Path -Parent $Msi
 $InstallDir = Join-Path $env:ProgramFiles "Freefall"
 $Shortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Freefall.lnk"
 $DesktopShortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Freefall Desktop.lnk"
-$DesktopLinkPath = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::Desktop)) "Freefall.lnk"
+$DesktopFolder = [Environment]::ExpandEnvironmentVariables((Get-ItemPropertyValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" -Name Desktop))
+$DesktopLinkPath = Join-Path $DesktopFolder "Freefall.lnk"
 $UninstallKeys = @(
   "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
   "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
