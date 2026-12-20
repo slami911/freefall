@@ -154,7 +154,7 @@ internal sealed class MainForm : Form
         Program.WriteTrace("Building main window controls.");
         BuildInterface();
         Program.WriteTrace("Checking bundled runtime.");
-        CheckRuntime();
+        _ = CheckRuntimeAsync();
         Program.WriteTrace("Starting NVIDIA detection.");
         RefreshGpuStatus();
         Program.WriteTrace("MainForm initialization complete.");
@@ -847,7 +847,7 @@ internal sealed class MainForm : Form
         return candidates.FirstOrDefault(File.Exists);
     }
 
-    private void CheckRuntime()
+    private async Task CheckRuntimeAsync()
     {
         var client = ResolveClient();
         var python = ResolvePython();
@@ -862,10 +862,49 @@ internal sealed class MainForm : Form
             status.ForeColor = Color.Orange;
             AppendOutput("Missing runtime components: " + string.Join(", ", missing) + Environment.NewLine);
             AppendOutput("Repair or reinstall the complete Freefall Windows package.\r\n");
+            Program.WriteTrace("Runtime files missing: " + string.Join(", ", missing));
             return;
         }
 
-        AppendOutput("Runtime check: Windows client, Python brain and voice helper found.\r\n");
+        status.Text = "Checking runtime…";
+        status.ForeColor = Muted;
+        AppendOutput("Runtime files found. Running executable self-tests…\r\n");
+        Program.WriteTrace("Runtime self-test started. Client: " + client + "; Python: " + python);
+
+        var clientProbe = await ProbeExecutableAsync(client, new[] { "--help" }, TimeSpan.FromSeconds(8));
+        var pythonProbe = await ProbeExecutableAsync(python, new[]
+        {
+            "-I", "-B", "-c",
+            "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('Freefall brain imports OK')"
+        }, TimeSpan.FromSeconds(15));
+
+        if (IsDisposed || !IsHandleCreated) return;
+        var failures = new List<string>();
+        if (!clientProbe.Success)
+        {
+            failures.Add("Windows control client could not start or failed its --help test");
+            AppendOutput("Client self-test failed: " + clientProbe.Detail + Environment.NewLine);
+            Program.WriteTrace("Client self-test failed: " + clientProbe.Detail);
+        }
+        else AppendOutput("Windows control client: OK\r\n");
+
+        if (!pythonProbe.Success)
+        {
+            failures.Add("Python brain or one of its Windows dependencies could not load");
+            AppendOutput("Python brain self-test failed: " + pythonProbe.Detail + Environment.NewLine);
+            Program.WriteTrace("Python brain self-test failed: " + pythonProbe.Detail);
+        }
+        else AppendOutput("Python brain and Windows dependencies: OK\r\n");
+
+        if (failures.Count > 0)
+        {
+            status.Text = "Runtime self-test failed";
+            status.ForeColor = Color.Orange;
+            AppendOutput("Diagnosis: " + string.Join("; ", failures) + Environment.NewLine);
+            AppendOutput("Open the diagnostic log for full details: " + Program.LogFile + Environment.NewLine);
+            return;
+        }
+
         var keyEnv = settings.Provider switch
         {
             "openai" => "OPENAI_API_KEY",
@@ -889,6 +928,50 @@ internal sealed class MainForm : Form
         {
             status.Text = "Ready · runtime verified";
             status.ForeColor = Color.LightGreen;
+        }
+        Program.WriteTrace("Runtime self-test completed successfully.");
+    }
+
+    private static async Task<(bool Success, string Detail)> ProbeExecutableAsync(
+        string executable, IReadOnlyList<string> arguments, TimeSpan timeout)
+    {
+        try
+        {
+            var start = new ProcessStartInfo(executable)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = AppContext.BaseDirectory
+            };
+            foreach (var argument in arguments) start.ArgumentList.Add(argument);
+            using var process = new Process { StartInfo = start };
+            if (!process.Start()) return (false, "Process.Start returned false.");
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+            using var timeoutSource = new CancellationTokenSource(timeout);
+            try
+            {
+                await process.WaitForExitAsync(timeoutSource.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(true); } catch { }
+                await process.WaitForExitAsync();
+                return (false, "The executable did not respond before the timeout.");
+            }
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            var detail = string.Join(Environment.NewLine,
+                new[] { stdout.Trim(), stderr.Trim() }.Where(value => value.Length > 0));
+            if (process.ExitCode != 0)
+                return (false, $"Exit code {process.ExitCode}. {detail}".Trim());
+            return (true, detail.Length == 0 ? "OK" : detail);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.GetType().Name + ": " + ex.Message);
         }
     }
 
