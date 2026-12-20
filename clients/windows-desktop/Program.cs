@@ -406,9 +406,9 @@ internal sealed class MainForm : Form
         try
         {
             activeProcess = new Process { StartInfo = start, EnableRaisingEvents = true };
-            activeProcess.OutputDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(new Action(() => AppendOutput(e.Data + Environment.NewLine))); };
-            activeProcess.ErrorDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(new Action(() => AppendOutput("[!] " + e.Data + Environment.NewLine))); };
-            activeProcess.Exited += (_, _) => BeginInvoke(new Action(() =>
+            activeProcess.OutputDataReceived += (_, e) => { if (e.Data is not null) PostToUi(() => AppendOutput(e.Data + Environment.NewLine)); };
+            activeProcess.ErrorDataReceived += (_, e) => { if (e.Data is not null) PostToUi(() => AppendOutput("[!] " + e.Data + Environment.NewLine)); };
+            activeProcess.Exited += (_, _) => PostToUi(() =>
             {
                 var code = activeProcess?.ExitCode ?? -1;
                 AppendOutput($"\r\nProcess finished (exit code {code}).\r\n");
@@ -417,7 +417,7 @@ internal sealed class MainForm : Form
                 SetBusy(false);
                 activeProcess?.Dispose();
                 activeProcess = null;
-            }));
+            });
             activeProcess.Start();
             activeProcess.BeginOutputReadLine();
             activeProcess.BeginErrorReadLine();
@@ -450,6 +450,14 @@ internal sealed class MainForm : Form
                 AppendOutput("The agent process did not exit within five seconds.\r\n");
         }
         catch (Exception ex) { AppendOutput("Stop: " + ex.Message + Environment.NewLine); }
+    }
+
+    private void PostToUi(Action action)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        try { BeginInvoke(action); }
+        catch (InvalidOperationException) { }
+        catch (ObjectDisposedException) { }
     }
 
     private void SetBusy(bool busy) { runButton.Enabled = !busy; talkButton.Enabled = !busy; settingsButton.Enabled = !busy; stopButton.Enabled = busy; }
@@ -603,7 +611,7 @@ internal sealed class MainForm : Form
                 status.ForeColor = code == 0 ? Color.LightGreen : Color.Orange;
                 SetBusy(false);
                 activeProcess?.Dispose(); activeProcess = null;
-            }));
+            });
             activeProcess.Start();
             activeProcess.BeginOutputReadLine();
             activeProcess.BeginErrorReadLine();
