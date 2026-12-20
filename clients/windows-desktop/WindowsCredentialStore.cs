@@ -64,7 +64,7 @@ internal static class WindowsCredentialStore
         {
             var c = Marshal.PtrToStructure<NativeCredential>(ptr);
             if (c.CredentialBlob == IntPtr.Zero || c.CredentialBlobSize == 0) return null;
-            var bytes = new byte[c.CredentialBlobSize];
+            var bytes = new byte[checked((int)c.CredentialBlobSize)];
             Marshal.Copy(c.CredentialBlob, bytes, 0, bytes.Length);
             return Encoding.Unicode.GetString(bytes).TrimEnd('\0');
         }
