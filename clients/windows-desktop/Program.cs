@@ -715,19 +715,28 @@ internal sealed class MainForm : Form
             return;
         }
 
+        var runsDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Freefall", "runs");
         var start = new ProcessStartInfo(python)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardError = true,
+            // The MSI lives under Program Files (read-only for standard users).
+            // Give the brain a writable per-user working directory for any
+            // relative paths used by the CLI and its dependencies.
+            WorkingDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Freefall")
         };
         start.ArgumentList.Add("-I");
         start.ArgumentList.Add("-B");
         start.ArgumentList.Add("-m");
         start.ArgumentList.Add("freefall.cli");
-        foreach (var arg in new[] { "run", "--live", "--yes-live", "--text", task })
+        foreach (var arg in new[] { "run", "--runs-dir", runsDirectory, "--live", "--yes-live", "--text", task })
             start.ArgumentList.Add(arg);
         ApplyCredentials(start);
 
