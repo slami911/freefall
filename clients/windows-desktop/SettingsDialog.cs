@@ -30,6 +30,17 @@ internal sealed class SettingsDialog : Form
         ("ChatGPT plan (Codex CLI)", "chatgpt", "", "", "")
     ];
 
+    private static readonly (string Name, string Spec)[] SpeechProviders =
+    [
+        ("OpenAI transcription (cloud)", "openai:gpt-4o-mini-transcribe"),
+        ("Google Gemini transcription (cloud)", "gemini:gemini-3.5-flash-lite"),
+        ("DeepSeek ASR (cloud)", "deepseek:asr"),
+        ("Whisper server on this PC (local)", "whisper-local:whisper-1"),
+        ("OpenAI-compatible local speech server", "openai-compatible:whisper-1"),
+        ("Off (text input only)", "off")
+    ];
+    private int lastProviderIndex = -1;
+
     public SettingsDialog(AppSettings current)
     {
         settings = current;
@@ -80,7 +91,7 @@ internal sealed class SettingsDialog : Form
 
         AddLabel(fields, "Speech recognition", 5);
         stt.DropDownStyle = ComboBoxStyle.DropDownList;
-        stt.Items.AddRange(["OpenAI transcription (cloud)"]);
+        stt.Items.AddRange(SpeechProviders.Select(p => p.Name).ToArray());
         StyleCombo(stt); fields.Controls.Add(stt, 1, 5);
 
         AddLabel(fields, "Speech language", 6);
@@ -120,7 +131,8 @@ internal sealed class SettingsDialog : Form
         provider.SelectedIndex = idx < 0 ? 0 : idx;
         model.Text = settings.Model;
         decider.SelectedIndex = settings.Decider switch { "openai" => 1, "same" => 2, _ => 0 };
-        stt.SelectedIndex = 0;
+        var sttIndex = Array.FindIndex(SpeechProviders, p => p.Spec == settings.Stt);
+        stt.SelectedIndex = sttIndex < 0 ? 0 : sttIndex;
         language.Text = settings.SttLanguage;
         baseUrl.Text = settings.BaseUrl;
         var env = CurrentProvider.Env;
@@ -135,8 +147,14 @@ internal sealed class SettingsDialog : Form
     private void ProviderChanged(bool updateModel = true)
     {
         if (provider.SelectedIndex < 0) return;
-        if (updateModel && string.IsNullOrWhiteSpace(model.Text)) model.Text = CurrentProvider.DefaultModel;
+        if (updateModel)
+        {
+            var previousDefault = lastProviderIndex >= 0 ? Providers[lastProviderIndex].DefaultModel : "";
+            if (string.IsNullOrWhiteSpace(model.Text) || model.Text == previousDefault)
+                model.Text = CurrentProvider.DefaultModel;
+        }
         if (updateModel || string.IsNullOrWhiteSpace(baseUrl.Text)) baseUrl.Text = CurrentProvider.Url;
+        lastProviderIndex = provider.SelectedIndex;
         baseUrl.Enabled = CurrentProvider.Prefix is "ollama" or "lmstudio" or "vllm" or "openai-compatible";
         key.Enabled = CurrentProvider.Env.Length > 0;
         keepKey.Enabled = CurrentProvider.Env.Length > 0;
@@ -157,7 +175,7 @@ internal sealed class SettingsDialog : Form
             settings.Provider = p.Prefix;
             settings.Model = model.Text.Trim();
             settings.Decider = decider.SelectedIndex switch { 1 => "openai", 2 => "same", _ => "local" };
-            settings.Stt = "openai:gpt-4o-mini-transcribe";
+            settings.Stt = SpeechProviders[Math.Max(0, stt.SelectedIndex)].Spec;
             settings.SttLanguage = language.Text.Trim();
             settings.BaseUrl = baseUrl.Text.Trim();
             if (keepKey.Checked)
