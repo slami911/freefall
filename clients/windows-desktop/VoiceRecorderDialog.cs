@@ -40,13 +40,13 @@ internal sealed class VoiceRecorderDialog : Form
         toggle.Click += async (_, _) =>
         {
             if (!recording) StartCapture();
-            else await StopCaptureAsync();
+            else await StopCaptureAsync(true);
         };
         Controls.Add(toggle);
         var cancel = new Button { Text = "CANCEL", DialogResult = DialogResult.Cancel, Size = new Size(90, 30), Location = new Point(165, 160), BackColor = Color.FromArgb(31, 39, 53), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
         Controls.Add(cancel);
         CancelButton = cancel;
-        FormClosing += async (_, _) => { if (recording) await StopCaptureAsync(); };
+        FormClosing += async (_, _) => { if (recording) await StopCaptureAsync(false); };
     }
 
     private void StartCapture()
@@ -80,7 +80,7 @@ internal sealed class VoiceRecorderDialog : Form
         }
     }
 
-    private async Task StopCaptureAsync()
+    private async Task StopCaptureAsync(bool accept)
     {
         if (input is not null && recording)
         {
@@ -89,6 +89,7 @@ internal sealed class VoiceRecorderDialog : Form
             if (stopped is not null) await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
         }
         writer?.Dispose(); writer = null;
+        if (!accept) { WavData = []; return; }
         WavData = audio.ToArray();
         if (WavData.Length < 1000)
         {
