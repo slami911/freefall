@@ -601,9 +601,9 @@ internal sealed class MainForm : Form
         try
         {
             activeProcess = new Process { StartInfo = start, EnableRaisingEvents = true };
-            activeProcess.OutputDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(new Action(() => AppendOutput(e.Data + Environment.NewLine))); };
-            activeProcess.ErrorDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(new Action(() => AppendOutput("[!] " + e.Data + Environment.NewLine))); };
-            activeProcess.Exited += (_, _) => BeginInvoke(new Action(() =>
+            activeProcess.OutputDataReceived += (_, e) => { if (e.Data is not null) PostToUi(() => AppendOutput(e.Data + Environment.NewLine)); };
+            activeProcess.ErrorDataReceived += (_, e) => { if (e.Data is not null) PostToUi(() => AppendOutput("[!] " + e.Data + Environment.NewLine)); };
+            activeProcess.Exited += (_, _) => PostToUi(() =>
             {
                 var code = activeProcess?.ExitCode ?? -1;
                 AppendOutput($"\r\n{label} finished (exit code {code}).\r\n");
