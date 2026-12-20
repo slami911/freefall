@@ -27,7 +27,7 @@ internal sealed class SettingsDialog : Form
         ("Google Gemini", "gemini", "gemini-3.1-flash-lite", "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta"),
         ("DeepSeek", "deepseek", "deepseek-flash", "DEEPSEEK_API_KEY", "https://api.deepseek.com"),
         ("Vercel AI Gateway", "vercel", "google/gemini-3.1-flash-lite", "AI_GATEWAY_API_KEY", "https://ai-gateway.vercel.sh/v1"),
-        ("Ollama (local)", "ollama", "qwen3-vl:2b", "OLLAMA_API_KEY", "http://127.0.0.1:11434/v1"),
+        ("Ollama (local)", "ollama", "qwen3-vl:2b-instruct", "OLLAMA_API_KEY", "http://127.0.0.1:11434/v1"),
         ("LM Studio (local)", "lmstudio", "local-model", "", "http://127.0.0.1:1234/v1"),
         ("vLLM (WSL2 / remote)", "vllm", "local-model", "", "http://127.0.0.1:8000/v1"),
         ("OpenAI compatible", "openai-compatible", "local-model", "OPENAI_COMPATIBLE_API_KEY", "http://127.0.0.1:8000/v1"),
