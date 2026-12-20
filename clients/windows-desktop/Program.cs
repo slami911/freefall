@@ -82,6 +82,7 @@ internal sealed class MainForm : Form
     private readonly string settingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Freefall", "desktop.json");
     private AppSettings settings = new();
+    private readonly bool firstRun;
     private readonly TextBox taskBox = new();
     private readonly ComboBox modeBox = new();
     private readonly TextBox appBox = new();
@@ -136,10 +137,24 @@ internal sealed class MainForm : Form
         FormBorderStyle = FormBorderStyle.Sizable;
         DoubleBuffered = true;
 
+        firstRun = !File.Exists(settingsPath);
         LoadSettings();
         BuildTray();
         BuildInterface();
+        CheckRuntime();
         RefreshGpuStatus();
+        Shown += (_, _) =>
+        {
+            if (!firstRun) return;
+            SaveSettings();
+            BeginInvoke(new Action(() =>
+            {
+                MessageBox.Show(this,
+                    "Welcome to Freefall. Before running a task, choose an AI provider and add its API key, or connect a local model server such as Ollama. Start with Dry run to preview actions safely.",
+                    "Welcome to Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                OpenSettings();
+            }));
+        };
         FormClosing += (_, _) => { SaveSettings(); StopProcess(); trayIcon.Visible = false; trayIcon.Dispose(); };
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) Hide(); };
     }
@@ -614,10 +629,47 @@ internal sealed class MainForm : Form
         return candidates.FirstOrDefault(File.Exists);
     }
 
+    private void CheckRuntime()
+    {
+        var client = ResolveClient();
+        var python = ResolvePython();
+        var helper = Path.Combine(AppContext.BaseDirectory, "transcribe.py");
+        var missing = new List<string>();
+        if (client is null) missing.Add("Windows control client");
+        if (python is null) missing.Add("bundled Python brain");
+        if (!File.Exists(helper)) missing.Add("voice transcription helper");
+        if (missing.Count == 0)
+        {
+            status.Text = "Ready · runtime verified";
+            status.ForeColor = Color.LightGreen;
+            AppendOutput("Runtime check: Windows client, Python brain and voice helper found.\r\n");
+        }
+        else
+        {
+            status.Text = "Installation incomplete";
+            status.ForeColor = Color.Orange;
+            AppendOutput("Missing runtime components: " + string.Join(", ", missing) + Environment.NewLine);
+            AppendOutput("Repair or reinstall the complete Freefall Windows package.\r\n");
+        }
+    }
+
     private void LoadSettings()
     {
-        try { if (File.Exists(settingsPath)) settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(settingsPath)) ?? new(); }
-        catch { settings = new(); }
+        try
+        {
+            if (File.Exists(settingsPath))
+                settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(settingsPath)) ?? new();
+        }
+        catch (Exception ex)
+        {
+            settings = new();
+            try
+            {
+                Directory.CreateDirectory(Program.LogDirectory);
+                File.AppendAllText(Program.LogFile, $"[{DateTimeOffset.Now:O}] Settings file could not be read: {ex}\r\n");
+            }
+            catch { }
+        }
         clientPathBox.Text = settings.ClientPath;
     }
 
