@@ -445,6 +445,7 @@ internal sealed class MainForm : Form
     {
         var provider = settings.Provider switch
         {
+            "fake" => "the built-in offline demo on this PC",
             "ollama" => $"your local Ollama server ({settings.BaseUrl})",
             "lmstudio" => $"your local LM Studio server ({settings.BaseUrl})",
             "vllm" => $"your configured vLLM server ({settings.BaseUrl})",
