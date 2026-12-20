@@ -55,7 +55,7 @@ This is a working Windows companion, not yet 100% feature-equivalent to the macO
 
 - The global shortcut opens a recording dialog; continuous, interruptible full-duplex Live voice is not implemented in this desktop shell.
 - Native Windows Live multimodal sessions are not yet exposed in the UI.
-- Drive mode uses the Python Windows CLI after the desktop consent dialog; the Rust Windows client does not yet own the full Drive consent flow.
+- Drive mode uses the Python Windows CLI after the desktop consent dialog. The desktop bridges each high-risk CLI confirmation into a separate Windows Yes/No dialog; native Drive mode in the Rust Windows client is still not implemented.
 - On-device Parakeet/Canary/Whisper model installation and management are not included in the MSI. A separate local Whisper server can be configured.
 - Rich task history, app-specific notes, an in-app updater and a complete diagnostics/permissions wizard remain future work.
 
