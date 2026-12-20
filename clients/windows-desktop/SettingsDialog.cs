@@ -9,6 +9,7 @@ internal sealed class SettingsDialog : Form
     private readonly ComboBox provider = new();
     private readonly TextBox model = new();
     private readonly TextBox key = new();
+    private readonly TextBox openAiKey = new();
     private readonly ComboBox decider = new();
     private readonly ComboBox stt = new();
     private readonly TextBox language = new();
@@ -57,7 +58,7 @@ internal sealed class SettingsDialog : Form
         var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 9, AutoScroll = true };
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 9; i++) fields.RowStyles.Add(new RowStyle(SizeType.Absolute, i == 8 ? 58 : 52));
+        for (var i = 0; i < 10; i++) fields.RowStyles.Add(new RowStyle(SizeType.Absolute, i == 9 ? 58 : 52));
         root.Controls.Add(fields, 0, 0);
 
         AddLabel(fields, "AI provider", 0);
@@ -90,9 +91,13 @@ internal sealed class SettingsDialog : Form
         AddLabel(fields, "Local server URL", 7);
         StyleText(baseUrl); fields.Controls.Add(baseUrl, 1, 7);
 
-        keepKey.Text = "Save/update API key in Windows Credential Manager (never in config files)";
+        AddLabel(fields, "OpenAI voice key", 8);
+        openAiKey.UseSystemPasswordChar = true; StyleText(openAiKey); fields.Controls.Add(openAiKey, 1, 8);
+        openAiKey.PlaceholderText = "Optional: used for OpenAI speech-to-text / safety checks";
+
+        keepKey.Text = "Save/update entered keys in Windows Credential Manager (never in config files)";
         keepKey.AutoSize = true; keepKey.ForeColor = Color.FromArgb(194, 204, 221);
-        fields.Controls.Add(keepKey, 1, 8);
+        fields.Controls.Add(keepKey, 1, 9);
 
         var footer = new Panel { Dock = DockStyle.Fill };
         root.Controls.Add(footer, 0, 1);
@@ -133,7 +138,7 @@ internal sealed class SettingsDialog : Form
     {
         if (provider.SelectedIndex < 0) return;
         if (updateModel && string.IsNullOrWhiteSpace(model.Text)) model.Text = CurrentProvider.DefaultModel;
-        baseUrl.Text = CurrentProvider.Url;
+        if (string.IsNullOrWhiteSpace(baseUrl.Text)) baseUrl.Text = CurrentProvider.Url;
         key.Enabled = CurrentProvider.Env.Length > 0;
         keepKey.Enabled = CurrentProvider.Env.Length > 0;
         keyState.Text = CurrentProvider.Env.Length == 0 ? "This provider does not use a cloud API key." :
@@ -156,8 +161,11 @@ internal sealed class SettingsDialog : Form
             settings.Stt = stt.SelectedIndex switch { 1 => "deepseek:asr", 2 => "parakeet:v3", 3 => "whisper-local", 4 => "off", _ => "openai:gpt-4o-mini-transcribe" };
             settings.SttLanguage = language.Text.Trim();
             settings.BaseUrl = baseUrl.Text.Trim();
-            if (p.Env.Length > 0 && keepKey.Checked && !string.IsNullOrWhiteSpace(key.Text))
-                WindowsCredentialStore.Save(p.Env, key.Text.Trim());
+            if (keepKey.Checked)
+            {
+                if (p.Env.Length > 0 && !string.IsNullOrWhiteSpace(key.Text)) WindowsCredentialStore.Save(p.Env, key.Text.Trim());
+                if (!string.IsNullOrWhiteSpace(openAiKey.Text)) WindowsCredentialStore.Save("OPENAI_API_KEY", openAiKey.Text.Trim());
+            }
             WriteConfig(settings);
             DialogResult = DialogResult.OK;
             Close();
