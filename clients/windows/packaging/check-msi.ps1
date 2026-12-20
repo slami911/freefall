@@ -37,8 +37,11 @@ $Logs = Split-Path -Parent $Msi
 $InstallDir = Join-Path $env:ProgramFiles "Freefall"
 $Shortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Freefall.lnk"
 $DesktopShortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Freefall Desktop.lnk"
-$DesktopFolder = [Environment]::ExpandEnvironmentVariables((Get-ItemPropertyValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" -Name Desktop))
-$DesktopLinkPath = Join-Path $DesktopFolder "Freefall.lnk"
+$UserDesktopFolder = [Environment]::ExpandEnvironmentVariables((Get-ItemPropertyValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" -Name Desktop))
+$DesktopLinkCandidates = @(
+  (Join-Path $UserDesktopFolder "Freefall.lnk"),
+  (Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::CommonDesktopDirectory)) "Freefall.lnk")
+)
 $UninstallKeys = @(
   "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
   "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
@@ -119,7 +122,8 @@ $DesktopWant = Join-Path $InstallDir "desktop\Freefall.Desktop.exe"
 if ($DesktopLink.TargetPath -ne $DesktopWant) { throw "the desktop Start menu entry points at '$($DesktopLink.TargetPath)', expected '$DesktopWant'" }
 Write-Host "Start menu: Freefall Desktop -> $($DesktopLink.TargetPath)"
 
-if (-not (Test-Path -LiteralPath $DesktopLinkPath)) { throw "no Freefall desktop shortcut at $DesktopLinkPath" }
+$DesktopLinkPath = $DesktopLinkCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $DesktopLinkPath) { throw "no Freefall desktop shortcut in user or common desktop: $($DesktopLinkCandidates -join \", \")" }
 $DesktopIconLink = (New-Object -ComObject WScript.Shell).CreateShortcut($DesktopLinkPath)
 if ($DesktopIconLink.TargetPath -ne $DesktopWant) { throw "the desktop shortcut points at '$($DesktopIconLink.TargetPath)', expected '$DesktopWant'" }
 if ([string]::IsNullOrWhiteSpace($DesktopIconLink.IconLocation)) { throw "the desktop shortcut has no icon resource" }
@@ -213,7 +217,7 @@ Invoke-Msiexec @("/x", "`"$Msi`"", "/qn", "/norestart", "/l*v", "`"$(Join-Path $
 if (Get-AppsEntry) { throw "Apps and features still lists Freefall after uninstall" }
 if (Test-Path -LiteralPath $Shortcut) { throw "the Start menu entry is still there after uninstall" }
 if (Test-Path -LiteralPath $DesktopShortcut) { throw "the desktop Start menu entry is still there after uninstall" }
-if (Test-Path -LiteralPath $DesktopLinkPath) { throw "the Freefall desktop shortcut is still there after uninstall" }
+foreach ($Candidate in $DesktopLinkCandidates) { if (Test-Path -LiteralPath $Candidate) { throw "the Freefall desktop shortcut is still there after uninstall: $Candidate" } }
 if (Test-Path -LiteralPath $InstallDir) { throw "$InstallDir is still there after uninstall" }
 if ((Get-MachinePathEntries) -contains $BinDir) { throw "machine PATH still has $BinDir after uninstall" }
 Write-Host "install check: PASS"
