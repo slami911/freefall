@@ -9,6 +9,13 @@ on:
       - "scripts/brain-lock-windows.txt"
       - "scripts/dmg_brain.py"
       - ".github/workflows/windows-installer.yml"
+  pull_request:
+    paths:
+      - "clients/windows/**"
+      - "clients/windows-desktop/**"
+      - "scripts/brain-lock-windows.txt"
+      - "scripts/dmg_brain.py"
+      - ".github/workflows/windows-installer.yml"
   workflow_dispatch:
 
 permissions:
