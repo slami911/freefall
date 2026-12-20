@@ -89,7 +89,7 @@ internal sealed class MainForm : Form
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open Freefall", null, (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); });
-        menu.Items.Add("Talk (Ctrl+Shift+Space)", null, async (_, _) => await RunVoiceAsync());
+        menu.Items.Add("Talk (Ctrl+Shift+Space)", null, (_, _) => StartVoiceFromShortcut());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Close());
         trayIcon.Icon = SystemIcons.Application;
@@ -115,8 +115,16 @@ internal sealed class MainForm : Form
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == WmHotkey && m.WParam.ToInt32() == HotkeyId)
-            BeginInvoke(new Action(async () => await RunVoiceAsync()));
+            BeginInvoke(new Action(StartVoiceFromShortcut));
         base.WndProc(ref m);
+    }
+
+    private void StartVoiceFromShortcut()
+    {
+        Show();
+        WindowState = FormWindowState.Normal;
+        Activate();
+        _ = RunVoiceAsync();
     }
 
     private void BuildInterface()
