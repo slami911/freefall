@@ -149,7 +149,7 @@ internal sealed class MainForm : Form
         var outTitle = LabelText("ACTIVITY");
         outTitle.Location = new Point(18, 15);
         outputPanel.Controls.Add(outTitle);
-        output.Dock = DockStyle.Fill;
+        output.Dock = DockStyle.None;
         output.BackColor = Color.FromArgb(10, 13, 19);
         output.ForeColor = Color.FromArgb(205, 215, 231);
         output.BorderStyle = BorderStyle.None;
