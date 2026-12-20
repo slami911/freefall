@@ -93,9 +93,14 @@ internal sealed class SettingsDialog : Form
         AddLabel(fields, "Speech recognition", 5);
         stt.DropDownStyle = ComboBoxStyle.DropDownList;
         stt.Items.AddRange(SpeechProviders.Select(p => p.Name).ToArray());
-        StyleCombo(stt); fields.Controls.Add(stt, 1, 5);\n        stt.SelectedIndexChanged += (_, _) => SpeechProviderChanged();
+        StyleCombo(stt); fields.Controls.Add(stt, 1, 5);
+        stt.SelectedIndexChanged += (_, _) => SpeechProviderChanged();
 
-        AddLabel(fields, "Speech server URL", 10);\n        StyleText(speechBaseUrl); fields.Controls.Add(speechBaseUrl, 1, 10);\n        speechBaseUrl.PlaceholderText = "http://127.0.0.1:8178/v1";\n\n        AddLabel(fields, "Speech language", 6);
+        AddLabel(fields, "Speech server URL", 10);
+        StyleText(speechBaseUrl); fields.Controls.Add(speechBaseUrl, 1, 10);
+        speechBaseUrl.PlaceholderText = "http://127.0.0.1:8178/v1";
+
+        AddLabel(fields, "Speech language", 6);
         StyleText(language); language.PlaceholderText = "auto, en, fr, ar, es…"; fields.Controls.Add(language, 1, 6);
 
         AddLabel(fields, "Local server URL", 7);
@@ -135,7 +140,8 @@ internal sealed class SettingsDialog : Form
         var sttIndex = Array.FindIndex(SpeechProviders, p => p.Spec == settings.Stt);
         stt.SelectedIndex = sttIndex < 0 ? 0 : sttIndex;
         language.Text = settings.SttLanguage;
-        baseUrl.Text = settings.BaseUrl;\n        speechBaseUrl.Text = settings.SttBaseUrl;
+        baseUrl.Text = settings.BaseUrl;
+        speechBaseUrl.Text = settings.SttBaseUrl;
         var env = CurrentProvider.Env;
         var exists = env.Length > 0 && WindowsCredentialStore.Read(env) is not null;
         keyState.Text = exists ? "A key is already saved securely for this provider." : "No key saved for this provider.";
@@ -191,7 +197,8 @@ internal sealed class SettingsDialog : Form
             settings.Decider = decider.SelectedIndex switch { 1 => "openai", 2 => "same", _ => "local" };
             settings.Stt = SpeechProviders[Math.Max(0, stt.SelectedIndex)].Spec;
             settings.SttLanguage = language.Text.Trim();
-            settings.BaseUrl = baseUrl.Text.Trim();\n            settings.SttBaseUrl = speechBaseUrl.Text.Trim();
+            settings.BaseUrl = baseUrl.Text.Trim();
+            settings.SttBaseUrl = speechBaseUrl.Text.Trim();
             if (keepKey.Checked)
             {
                 if (p.Env.Length > 0 && !string.IsNullOrWhiteSpace(key.Text)) WindowsCredentialStore.Save(p.Env, key.Text.Trim());
