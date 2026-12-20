@@ -37,7 +37,7 @@ The existing packaging script also builds the Rust client and stages the bundled
 ## Configuration and data
 
 - Desktop preferences: `%APPDATA%\Freefall\desktop.json`.
-- Freefall model configuration: `%USERPROFILE%\.config\freefall\config.toml`.
+- Model and speech preferences: `%APPDATA%\Freefall\desktop.json`; the app passes them as per-process Freefall environment overrides and leaves any existing user `config.toml` untouched.
 - API credentials: Windows Credential Manager entries prefixed with `Freefall/`.
 - Task logs and brain data remain in Freefall's normal user data locations.
 
