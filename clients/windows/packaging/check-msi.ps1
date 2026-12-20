@@ -111,6 +111,15 @@ $Want = Join-Path $InstallDir "Freefall.exe"
 if ($Link.TargetPath -ne $Want) { throw "the Start menu entry points at '$($Link.TargetPath)', expected '$Want'" }
 Write-Host "Start menu: Freefall -> $($Link.TargetPath)"
 
+# Launch the actual desktop host once: the MSI must not merely contain the EXE.
+$Desktop = Start-Process -FilePath (Join-Path $InstallDir "Freefall.exe") -PassThru
+Start-Sleep -Seconds 2
+$Desktop.Refresh()
+if ($Desktop.HasExited) { throw "the installed desktop host exited during startup (code $($Desktop.ExitCode))" }
+if (-not $Desktop.CloseMainWindow()) { $Desktop.Kill(); throw "the installed desktop host did not expose a main window" }
+if (-not $Desktop.WaitForExit(10000)) { $Desktop.Kill(); throw "the installed desktop host did not close cleanly" }
+Write-Host "desktop host: launched and closed"
+
 $Python = Join-Path $InstallDir "brain\python\python.exe"
 & $Python -I -B -c "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('installed brain imports')"
 if ($LASTEXITCODE -ne 0) { throw "the installed brain does not import" }
