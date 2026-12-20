@@ -522,7 +522,7 @@ internal sealed class MainForm : Form
             _ => ""
         };
         if (env.Length > 0 && WindowsCredentialStore.Read(env) is { Length: > 0 } secret) start.Environment[env] = secret;
-        foreach (var name in new[] { "OPENAI_API_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_COMPATIBLE_API_KEY" })
+        foreach (var name in new[] { "OPENAI_API_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "AI_GATEWAY_API_KEY", "OLLAMA_API_KEY", "OPENAI_COMPATIBLE_API_KEY" })
             if (WindowsCredentialStore.Read(name) is { Length: > 0 } value) start.Environment[name] = value;
     }
 
