@@ -11,6 +11,7 @@ internal sealed class VoiceRecorderDialog : Form
     private WaveFileWriter? writer;
     private TaskCompletionSource<byte[]>? finished;
     private bool recording;
+    private TaskCompletionSource<bool>? stopped;
 
     public byte[] WavData { get; private set; } = [];
 
@@ -55,12 +56,14 @@ internal sealed class VoiceRecorderDialog : Form
             audio.SetLength(0);
             writer = new WaveFileWriter(audio, new WaveFormat(16000, 16, 1));
             input = new WaveInEvent { WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 100 };
+            stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             input.DataAvailable += (_, e) => writer?.Write(e.Buffer, 0, e.BytesRecorded);
             input.RecordingStopped += (_, e) =>
             {
                 writer?.Dispose(); writer = null;
                 input?.Dispose(); input = null;
                 recording = false;
+                stopped?.TrySetResult(true);
                 if (e.Exception is not null) BeginInvoke(new Action(() => state.Text = "Microphone error: " + e.Exception.Message));
             };
             input.StartRecording();
@@ -81,8 +84,9 @@ internal sealed class VoiceRecorderDialog : Form
     {
         if (input is not null && recording)
         {
+            recording = false;
             input.StopRecording();
-            await Task.Delay(180);
+            if (stopped is not null) await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
         }
         writer?.Dispose(); writer = null;
         WavData = audio.ToArray();
