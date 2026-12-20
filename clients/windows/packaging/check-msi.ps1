@@ -119,7 +119,7 @@ Write-Host "Start menu: Freefall Desktop -> $($DesktopLink.TargetPath)"
 
 # Exercise the actual installed GUI executable. The previous check only verified
 # that the file and shortcut existed; it never launched the desktop process.
-$DesktopExe = Join-Path $InstallDir "desktop\\Freefall.Desktop.exe"
+$DesktopExe = Join-Path $InstallDir "desktop\Freefall.Desktop.exe"
 $DesktopProcess = Start-Process -FilePath $DesktopExe -WorkingDirectory (Split-Path -Parent $DesktopExe) -PassThru
 try {
   if (-not $DesktopProcess.WaitForInputIdle(15000)) {
