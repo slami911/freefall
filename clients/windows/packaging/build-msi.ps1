@@ -62,6 +62,10 @@ try {
 }
 Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\freefall-windows.exe") -Destination (Join-Path $Stage "bin")
 
+Write-Host "1b/4 Windows desktop application"
+dotnet publish (Join-Path $Root "clients\windows-app\Freefall.Windows.csproj") -c Release -r win-x64 --self-contained true -p:PathMap="$Root=freefall" -o $Stage
+if ($LASTEXITCODE -ne 0) { throw "Windows desktop publish failed" }
+
 Write-Host "2/4 python.org embeddable Python $PythonVersion, checked and signed"
 $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-embed-amd64.zip"
 $Archive = Join-Path $Out "python-embed.zip"
