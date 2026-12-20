@@ -130,7 +130,13 @@ try {
   $DesktopProcess.Refresh()
   if ($DesktopProcess.HasExited) { throw "Freefall Desktop crashed after launch (exit code $($DesktopProcess.ExitCode))" }
   if ($DesktopProcess.MainWindowHandle -eq [IntPtr]::Zero) { throw "Freefall Desktop is running but did not create its main window" }
-  Write-Host "Desktop GUI launch: PASS (main window handle $($DesktopProcess.MainWindowHandle))"
+  if ($DesktopProcess.MainWindowTitle -cne "Freefall") {
+    throw "Freefall Desktop did not reach its main window. Actual window title: '$($DesktopProcess.MainWindowTitle)'"
+  }
+  $ExeIcon = [System.Drawing.Icon]::ExtractAssociatedIcon($DesktopExe)
+  if ($null -eq $ExeIcon) { throw "Freefall Desktop executable has no embedded application icon" }
+  $ExeIcon.Dispose()
+  Write-Host "Desktop GUI launch: PASS (main window and embedded icon)"
 } finally {
   if (-not $DesktopProcess.HasExited) {
     [void]$DesktopProcess.CloseMainWindow()
