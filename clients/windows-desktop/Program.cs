@@ -945,6 +945,7 @@ internal sealed class MainForm : Form
             status.Text = "Provider API key required";
             status.ForeColor = Color.Orange;
             AppendOutput($"Setup required: save {keyEnv} in SETTINGS before testing this cloud provider.\r\n");
+            AppendOutput("You can also select Offline demo (no API key or network) in Settings to verify the installed app.\r\n");
         }
         else
         {
