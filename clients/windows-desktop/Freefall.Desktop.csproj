@@ -15,5 +15,6 @@
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
     <Content Include="freefall.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="transcribe.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
