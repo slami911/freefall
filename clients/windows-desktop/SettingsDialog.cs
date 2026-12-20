@@ -21,6 +21,7 @@ internal sealed class SettingsDialog : Form
 
     private static readonly (string Name, string Prefix, string DefaultModel, string Env, string Url)[] Providers =
     [
+        ("Offline demo (no API key)", "fake", "demo", "", ""),
         ("OpenRouter", "openrouter", "google/gemini-3.1-flash-lite", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1"),
         ("OpenAI", "openai", "gpt-6-luna", "OPENAI_API_KEY", "https://api.openai.com/v1"),
         ("Anthropic", "anthropic", "claude-haiku-5-5", "ANTHROPIC_API_KEY", "https://api.anthropic.com/v1"),
@@ -177,10 +178,15 @@ internal sealed class SettingsDialog : Form
         baseUrl.Enabled = CurrentProvider.Prefix is "ollama" or "lmstudio" or "vllm" or "openai-compatible";
         key.Enabled = CurrentProvider.Env.Length > 0;
         keepKey.Enabled = CurrentProvider.Env.Length > 0 || (stt.SelectedIndex >= 0 && SpeechProviders[stt.SelectedIndex].Env.Length > 0);
-        keyState.Text = CurrentProvider.Prefix == "chatgpt"
-            ? "Requires the Codex CLI to be installed and signed in on this Windows account."
-            : CurrentProvider.Env.Length == 0 ? "This provider does not use a cloud API key."
-            : (WindowsCredentialStore.Read(CurrentProvider.Env) is null ? "No key saved for this provider." : "A key is already saved securely for this provider.");
+        keyState.Text = CurrentProvider.Prefix switch
+        {
+            "fake" => "Offline scripted demo: no API key, account or network connection required. Dry-run only.",
+            "chatgpt" => "Requires the Codex CLI to be installed and signed in on this Windows account.",
+            _ when CurrentProvider.Env.Length == 0 => "This provider does not use a cloud API key.",
+            _ => WindowsCredentialStore.Read(CurrentProvider.Env) is null
+                ? "No key saved for this provider."
+                : "A key is already saved securely for this provider."
+        };
     }
 
     private void SpeechProviderChanged()
