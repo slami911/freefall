@@ -24,13 +24,15 @@ internal sealed class AppSettings
 
 internal static class Program
 {
+    internal static bool SmokeTest { get; private set; }
     internal static string LogDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Freefall", "Logs");
     internal static string LogFile => Path.Combine(LogDirectory, "desktop.log");
 
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        SmokeTest = args.Contains("--smoke-test", StringComparer.OrdinalIgnoreCase);
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => ReportFatal("UI thread", e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -145,7 +147,7 @@ internal sealed class MainForm : Form
         RefreshGpuStatus();
         Shown += (_, _) =>
         {
-            if (!firstRun) return;
+            if (!firstRun || Program.SmokeTest) return;
             SaveSettings();
             BeginInvoke(new Action(() =>
             {
