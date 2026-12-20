@@ -353,15 +353,40 @@ internal sealed class MainForm : Form
         root.PerformLayout();
     }
 
+    private bool ConfirmTaskConsent(string mode)
+    {
+        var provider = settings.Provider switch
+        {
+            "ollama" => $"your local Ollama server ({settings.BaseUrl})",
+            "lmstudio" => $"your local LM Studio server ({settings.BaseUrl})",
+            "vllm" => $"your configured vLLM server ({settings.BaseUrl})",
+            "openai-compatible" => $"your configured OpenAI-compatible endpoint ({settings.BaseUrl})",
+            "chatgpt" => "your signed-in ChatGPT/Codex provider",
+            _ => $"the {settings.Provider} cloud service"
+        };
+        var capture = mode == "background"
+            ? $"only the selected app window ({appBox.Text.Trim()})"
+            : "your full desktop screen";
+        var action = mode == "drive"
+            ? "Freefall will also control your real mouse and keyboard and can click, type and change things on this PC."
+            : mode == "dry-run"
+                ? "Dry run previews proposed actions and does not inject mouse or keyboard input."
+                : mode == "guide"
+                    ? "Guide mode shows suggested actions for you to perform."
+                    : "Background mode works inside the selected app without moving your pointer.";
+        var message = $"Before the task starts, Freefall will capture {capture} and send screen images to {provider}.\r\n\r\n{action}\r\n\r\nYou can stop a run with Esc twice or the STOP button. Continue?";
+        return MessageBox.Show(this, message, "Freefall screen-sharing and control consent",
+            MessageBoxButtons.YesNo, mode == "drive" ? MessageBoxIcon.Warning : MessageBoxIcon.Information) == DialogResult.Yes;
+    }
+
     private async Task RunTaskAsync()
     {
         var task = taskBox.Text.Trim();
         if (task.Length == 0) { MessageBox.Show(this, "Enter a task first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         var mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", 3 => "drive", _ => "dry-run" };
+        if (!ConfirmTaskConsent(mode)) return;
         if (mode == "drive")
         {
-            if (MessageBox.Show(this, "Drive mode gives Freefall control of your real mouse and keyboard. It can click, type and change things on your PC. Press Esc twice or click STOP to interrupt. Continue?",
-                "Enable live control", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             await RunPythonCliAsync(new[] { "run", "--live", "--yes-live", "--text", task }, "Live task");
             return;
         }
