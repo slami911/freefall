@@ -346,13 +346,32 @@ internal sealed class MainForm : Form
 
     private async Task RunVoiceAsync()
     {
-        var live = modeBox.SelectedIndex == 3;
-        if (live && MessageBox.Show(this, "Voice + Drive mode will listen to your microphone and control your real mouse and keyboard. Continue?",
-            "Live voice control", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-        var args = live
-            ? new[] { "run", "--voice", "--live", "--yes-live" }
-            : new[] { "run", "--voice" };
-        await RunPythonCliAsync(args, "Voice session");
+        var key = WindowsCredentialStore.Read("OPENAI_API_KEY");
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            MessageBox.Show(this, "Voice input needs an OpenAI API key. Open Settings and save it in the OpenAI voice key field.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            OpenSettings();
+            key = WindowsCredentialStore.Read("OPENAI_API_KEY");
+            if (string.IsNullOrWhiteSpace(key)) return;
+        }
+        using var recorder = new VoiceRecorderDialog();
+        if (recorder.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            status.Text = "Transcribing voice…";
+            SetBusy(true);
+            var transcript = await VoiceTranscriber.TranscribeAsync(recorder.WavData, key, settings.SttLanguage);
+            taskBox.Text = transcript;
+            AppendOutput("Recognized: " + transcript + Environment.NewLine);
+            SetBusy(false);
+            await RunTaskAsync();
+        }
+        catch (Exception ex)
+        {
+            SetBusy(false);
+            MessageBox.Show(this, ex.Message, "Freefall voice input", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            status.Text = "Voice input failed";
+        }
     }
 
     private async Task RunPythonCliAsync(string[] arguments, string label)
