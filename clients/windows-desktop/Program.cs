@@ -683,18 +683,39 @@ internal sealed class MainForm : Form
         if (client is null) missing.Add("Windows control client");
         if (python is null) missing.Add("bundled Python brain");
         if (!File.Exists(helper)) missing.Add("voice transcription helper");
-        if (missing.Count == 0)
-        {
-            status.Text = "Ready · runtime verified";
-            status.ForeColor = Color.LightGreen;
-            AppendOutput("Runtime check: Windows client, Python brain and voice helper found.\r\n");
-        }
-        else
+        if (missing.Count > 0)
         {
             status.Text = "Installation incomplete";
             status.ForeColor = Color.Orange;
             AppendOutput("Missing runtime components: " + string.Join(", ", missing) + Environment.NewLine);
             AppendOutput("Repair or reinstall the complete Freefall Windows package.\r\n");
+            return;
+        }
+
+        AppendOutput("Runtime check: Windows client, Python brain and voice helper found.\r\n");
+        var keyEnv = settings.Provider switch
+        {
+            "openai" => "OPENAI_API_KEY",
+            "anthropic" => "ANTHROPIC_API_KEY",
+            "gemini" => "GEMINI_API_KEY",
+            "openrouter" => "OPENROUTER_API_KEY",
+            "deepseek" => "DEEPSEEK_API_KEY",
+            "vercel" => "AI_GATEWAY_API_KEY",
+            _ => ""
+        };
+        var keyAvailable = keyEnv.Length > 0 &&
+            (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(keyEnv)) ||
+             WindowsCredentialStore.Read(keyEnv) is not null);
+        if (keyEnv.Length > 0 && !keyAvailable)
+        {
+            status.Text = "Provider API key required";
+            status.ForeColor = Color.Orange;
+            AppendOutput($"Setup required: save {keyEnv} in SETTINGS before testing this cloud provider.\r\n");
+        }
+        else
+        {
+            status.Text = "Ready · runtime verified";
+            status.ForeColor = Color.LightGreen;
         }
     }
 
