@@ -14,10 +14,10 @@ internal sealed class AppSettings
     public string Mode { get; set; } = "dry-run";
     public string PrivateApp { get; set; } = "";
     public int Seconds { get; set; } = 180;
-    public string Provider { get; set; } = "openrouter";
-    public string Model { get; set; } = "google/gemini-3.1-flash-lite";
+    public string Provider { get; set; } = "fake";
+    public string Model { get; set; } = "demo";
     public string Decider { get; set; } = "local";
-    public string Stt { get; set; } = "openai:gpt-4o-mini-transcribe";
+    public string Stt { get; set; } = "off";
     public string SttLanguage { get; set; } = "";
     public string SttBaseUrl { get; set; } = "";
     public string BaseUrl { get; set; } = "";
@@ -166,7 +166,7 @@ internal sealed class MainForm : Form
             BeginInvoke(new Action(() =>
             {
                 MessageBox.Show(this,
-                    "Welcome to Freefall. Before running a task, choose an AI provider and add its API key, or connect a local model server such as Ollama. Start with Dry run to preview actions safely.",
+                    "Welcome to Freefall. You can try the offline demo immediately in Dry run; it needs no API key and sends nothing to a cloud service. Open Settings when you are ready to connect a real cloud or local AI model.",
                     "Welcome to Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 OpenSettings();
             }));
@@ -418,8 +418,14 @@ internal sealed class MainForm : Form
 
     private async Task TestProviderAsync()
     {
+        if (settings.Provider == "fake")
+        {
+            MessageBox.Show(this, "The offline demo is ready. It uses a scripted example and does not contact a cloud model.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         var provider = settings.Provider switch
         {
+            "fake" => "the built-in offline demo on this PC (no cloud service)",
             "ollama" => $"your local Ollama server ({settings.BaseUrl})",
             "lmstudio" => $"your local LM Studio server ({settings.BaseUrl})",
             "vllm" => $"your configured vLLM server ({settings.BaseUrl})",
@@ -463,7 +469,10 @@ internal sealed class MainForm : Form
             "same" => provider,
             _ => "local/offline safety checker"
         };
-        var message = $"Before the task starts, Freefall will capture {capture} and send screen images, your task prompt and relevant visible app text to {provider}.\r\nSafety checker: {safetyRecipient}.\r\n\r\n{action}\r\n\r\nYou can stop a run with Esc twice or the STOP button. Continue?";
+        var dataFlow = settings.Provider == "fake"
+            ? $"Freefall will capture {capture} locally on this PC. The offline demo uses a scripted response; no screen images, task text or audio are sent to a cloud service. "
+            : $"Before the task starts, Freefall will capture {capture} and send screen images, your task prompt and relevant visible app text to {provider}. ";
+        var message = $"{dataFlow}\r\nSafety checker: {safetyRecipient}.\r\n\r\n{action}\r\n\r\nYou can stop a run with Esc twice or the STOP button. Continue?";
         return MessageBox.Show(this, message, "Freefall screen-sharing and control consent",
             MessageBoxButtons.YesNo, mode == "drive" ? MessageBoxIcon.Warning : MessageBoxIcon.Information) == DialogResult.Yes;
     }
@@ -473,6 +482,11 @@ internal sealed class MainForm : Form
         var task = taskBox.Text.Trim();
         if (task.Length == 0) { MessageBox.Show(this, "Enter a task first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         var mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", 3 => "drive", _ => "dry-run" };
+        if (settings.Provider == "fake" && mode != "dry-run")
+        {
+            MessageBox.Show(this, "The offline demo is limited to Dry run. Select a real AI provider before using Guide, Background or Drive modes.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         if (mode == "background" && string.IsNullOrWhiteSpace(appBox.Text))
         {
             MessageBox.Show(this, "Background mode requires a target app name, for example: notepad.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -637,6 +651,12 @@ internal sealed class MainForm : Form
 
     private async Task RunVoiceAsync()
     {
+        if (settings.Provider == "fake")
+        {
+            MessageBox.Show(this, "The offline demo is text-only. Select a real planner in Settings to use voice tasks.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            OpenSettings();
+            return;
+        }
         if (settings.Stt == "off")
         {
             MessageBox.Show(this, "Speech recognition is disabled. Choose a speech provider in Settings.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -927,7 +947,7 @@ internal sealed class MainForm : Form
         }
         else
         {
-            status.Text = "Ready · runtime verified";
+            status.Text = settings.Provider == "fake" ? "Ready · offline demo" : "Ready · runtime verified";
             status.ForeColor = Color.LightGreen;
         }
         Program.WriteTrace("Runtime self-test completed successfully.");
