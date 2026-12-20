@@ -155,12 +155,12 @@ internal sealed class MainForm : Form
         BuildInterface();
         Program.WriteTrace("Checking bundled runtime.");
         // Defer asynchronous UI diagnostics until WinForms has installed its UI synchronization context.
-        Program.WriteTrace("Starting NVIDIA detection.");
-        RefreshGpuStatus();
+        Program.WriteTrace("NVIDIA detection will start after the window is shown.");
         Program.WriteTrace("MainForm initialization complete.");
         Shown += (_, _) =>
         {
             _ = CheckRuntimeAsync();
+            _ = RefreshGpuStatusAsync();
             if (!firstRun || Program.SmokeTest) return;
             SaveSettings();
             BeginInvoke(new Action(() =>
@@ -1019,7 +1019,7 @@ internal sealed class MainForm : Form
         catch (Exception ex) { AppendOutput("Could not save preferences: " + ex.Message + Environment.NewLine); }
     }
 
-    private async void RefreshGpuStatus()
+    private async Task RefreshGpuStatusAsync()
     {
         gpuStatus.Text = "Checking NVIDIA GPU…";
         var result = await Task.Run(() =>
