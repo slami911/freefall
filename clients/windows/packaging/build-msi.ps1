@@ -71,6 +71,7 @@ New-Item -ItemType Directory -Force -Path $DesktopStage | Out-Null
 dotnet publish $DesktopProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:IncludeNativeLibrariesForSelfExtract=true -o $DesktopStage
 if ($LASTEXITCODE -ne 0) { throw "Freefall Desktop publish failed" }
 if (-not (Test-Path -LiteralPath (Join-Path $DesktopStage "Freefall.Desktop.exe"))) { throw "Freefall Desktop executable was not published" }
+Copy-Item -LiteralPath (Join-Path $Root "clients\\windows-desktop\\freefall.ico") -Destination (Join-Path $DesktopStage "freefall.ico")
 
 Write-Host "2/4 python.org embeddable Python $PythonVersion, checked and signed"
 $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-embed-amd64.zip"
