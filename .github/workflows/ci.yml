@@ -295,6 +295,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
       - name: Rust toolchain (pinned)
         shell: bash
         run: |
@@ -303,6 +306,11 @@ jobs:
       - name: Build the MSI
         shell: pwsh
         run: clients/windows/packaging/build-msi.ps1 -HostPython python
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Freefall-Windows-x64-MSI
+          path: clients/windows/packaging/out/Freefall-*-x64.msi
+          if-no-files-found: error
       - name: Install, check and remove the MSI
         shell: pwsh
         run: |
