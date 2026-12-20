@@ -226,16 +226,20 @@ internal sealed class MainForm : Form
     {
         var task = taskBox.Text.Trim();
         if (task.Length == 0) { MessageBox.Show(this, "Enter a task first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        var mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", 3 => "drive", _ => "dry-run" };
+        if (mode == "drive")
+        {
+            if (MessageBox.Show(this, "Drive mode gives Freefall control of your real mouse and keyboard. It can click, type and change things on your PC. Press Esc twice or click STOP to interrupt. Continue?",
+                "Enable live control", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            await RunPythonCliAsync(new[] { "run", "--live", "--yes-live", "--text", task }, "Live task");
+            return;
+        }
         var client = ResolveClient();
         if (client is null)
         {
-            MessageBox.Show(this, "Could not find freefall-windows.exe. Install Freefall or choose the executable in Settings.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "Could not find freefall-windows.exe. Install the complete Freefall Windows package first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        var mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", 3 => "drive", _ => "dry-run" };
-        if (mode == "drive" && MessageBox.Show(this,
-            "Drive mode gives Freefall control of your real mouse and keyboard. It can click, type and change things on your PC. Press Esc twice or click STOP to interrupt. Continue?",
-            "Enable live control", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         if (mode == "background" && string.IsNullOrWhiteSpace(appBox.Text))
         {
             MessageBox.Show(this, "Background mode requires a target app name, for example: notepad.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -288,7 +292,7 @@ internal sealed class MainForm : Form
         catch (Exception ex) { AppendOutput("Stop: " + ex.Message + Environment.NewLine); }
     }
 
-    private void SetBusy(bool busy) { runButton.Enabled = !busy; stopButton.Enabled = busy; }
+    private void SetBusy(bool busy) { runButton.Enabled = !busy; talkButton.Enabled = !busy; settingsButton.Enabled = !busy; stopButton.Enabled = busy; }
     private void AppendOutput(string line) { if (!IsDisposed) { output.AppendText(line); output.SelectionStart = output.TextLength; output.ScrollToCaret(); } }
     private Panel Card() => new() { BackColor = Panel, Padding = new Padding(18), Margin = new Padding(0) };
     private Label LabelText(string value) => new() { Text = value, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) };
@@ -342,22 +346,29 @@ internal sealed class MainForm : Form
 
     private async Task RunVoiceAsync()
     {
+        var live = modeBox.SelectedIndex == 3;
+        if (live && MessageBox.Show(this, "Voice + Drive mode will listen to your microphone and control your real mouse and keyboard. Continue?",
+            "Live voice control", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        var args = live
+            ? new[] { "run", "--voice", "--live", "--yes-live" }
+            : new[] { "run", "--voice" };
+        await RunPythonCliAsync(args, "Voice session");
+    }
+
+    private async Task RunPythonCliAsync(string[] arguments, string label)
+    {
         var python = ResolvePython();
         if (python is null)
         {
             MessageBox.Show(this, "The bundled Freefall Python runtime was not found. Install the complete Freefall Windows package first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        var live = modeBox.SelectedIndex == 3;
-        if (live && MessageBox.Show(this, "Voice + Drive mode will listen to your microphone and control your real mouse and keyboard. Continue?",
-            "Live voice control", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         var start = new ProcessStartInfo(python) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         start.ArgumentList.Add("-I"); start.ArgumentList.Add("-B"); start.ArgumentList.Add("-m"); start.ArgumentList.Add("freefall.cli");
-        start.ArgumentList.Add("run"); start.ArgumentList.Add("--voice");
-        if (live) { start.ArgumentList.Add("--live"); start.ArgumentList.Add("--yes-live"); }
+        foreach (var arg in arguments) start.ArgumentList.Add(arg);
         ApplyCredentials(start);
         output.Clear();
-        AppendOutput("Microphone session starting. Speak when the microphone is ready.\r\n");
+        AppendOutput(label + " starting…\r\n");
         try
         {
             activeProcess = new Process { StartInfo = start, EnableRaisingEvents = true };
@@ -366,15 +377,24 @@ internal sealed class MainForm : Form
             activeProcess.Exited += (_, _) => BeginInvoke(new Action(() =>
             {
                 var code = activeProcess?.ExitCode ?? -1;
-                AppendOutput($"\r\nVoice session finished (exit code {code}).\r\n");
-                status.Text = code == 0 ? "Voice task finished" : "Voice session stopped or failed";
+                AppendOutput($"\r\n{label} finished (exit code {code}).\r\n");
+                status.Text = code == 0 ? label + " finished" : label + " stopped or failed";
+                status.ForeColor = code == 0 ? Color.LightGreen : Color.Orange;
                 SetBusy(false);
                 activeProcess?.Dispose(); activeProcess = null;
             }));
-            activeProcess.Start(); activeProcess.BeginOutputReadLine(); activeProcess.BeginErrorReadLine();
-            SetBusy(true); status.Text = "Listening…"; status.ForeColor = Color.LightGreen;
+            activeProcess.Start();
+            activeProcess.BeginOutputReadLine();
+            activeProcess.BeginErrorReadLine();
+            SetBusy(true);
+            status.Text = label + " running…";
+            status.ForeColor = Color.LightGreen;
         }
-        catch (Exception ex) { AppendOutput("Voice start failed: " + ex.Message + Environment.NewLine); SetBusy(false); }
+        catch (Exception ex)
+        {
+            AppendOutput(label + " failed: " + ex.Message + Environment.NewLine);
+            SetBusy(false);
+        }
         await Task.CompletedTask;
     }
 
