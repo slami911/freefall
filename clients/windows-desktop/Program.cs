@@ -18,7 +18,7 @@ internal sealed class AppSettings
     public string Decider { get; set; } = "local";
     public string Stt { get; set; } = "openai:gpt-4o-mini-transcribe";
     public string SttLanguage { get; set; } = "";
-    public string SttBaseUrl { get; set; } = "http://127.0.0.1:8178/v1";
+    public string SttBaseUrl { get; set; } = "";
     public string BaseUrl { get; set; } = "";
 }
 
@@ -492,8 +492,9 @@ internal sealed class MainForm : Form
         var speechVendor = settings.Stt.Split(':', 2)[0];
         if (speechVendor == "whisper-local")
             start.Environment["FREEFALL_WHISPER_LOCAL_BASE_URL"] = settings.SttBaseUrl;
-        else if (speechVendor == "openai-compatible" && settings.Provider != "openai-compatible")
-            start.Environment["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] = settings.SttBaseUrl;
+        else if (speechVendor == "openai-compatible")
+            start.Environment["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] =
+                settings.Provider == "openai-compatible" ? settings.BaseUrl : settings.SttBaseUrl;
         start.Environment["FREEFALL_MAX_SECONDS"] = Math.Clamp(settings.Seconds, 15, 3600).ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (settings.Provider is "ollama" or "lmstudio" or "vllm" or "openai-compatible")
             start.Environment["FREEFALL_" + settings.Provider.ToUpperInvariant().Replace("-", "_") + "_BASE_URL"] = settings.BaseUrl;
@@ -535,7 +536,9 @@ internal sealed class MainForm : Form
         var localAudio = speechVendor == "whisper-local" || speechVendor is "parakeet" or "canary" or "whisper";
         var destination = localAudio
             ? "Audio will stay on this PC and be sent only to your configured local speech server."
-            : $"Audio will be sent to the selected speech provider ({settings.Stt}) for transcription.";
+            : speechVendor == "openai-compatible"
+                ? "Audio will be sent to your configured OpenAI-compatible speech endpoint (which may be local or remote)."
+                : $"Audio will be sent to the selected speech provider ({settings.Stt}) for transcription.";
         if (MessageBox.Show(this,
             $"{destination}\r\nThe recognized text is then sent to your selected Freefall planner. Screen images are captured only after you start the task, according to its mode. Continue?",
             "Voice privacy notice", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
