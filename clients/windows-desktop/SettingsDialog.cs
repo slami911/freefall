@@ -139,6 +139,7 @@ internal sealed class SettingsDialog : Form
         if (provider.SelectedIndex < 0) return;
         if (updateModel && string.IsNullOrWhiteSpace(model.Text)) model.Text = CurrentProvider.DefaultModel;
         if (updateModel || string.IsNullOrWhiteSpace(baseUrl.Text)) baseUrl.Text = CurrentProvider.Url;
+        baseUrl.Enabled = CurrentProvider.Prefix is "ollama" or "lmstudio" or "vllm" or "openai-compatible";
         key.Enabled = CurrentProvider.Env.Length > 0;
         keepKey.Enabled = CurrentProvider.Env.Length > 0;
         keyState.Text = CurrentProvider.Env.Length == 0 ? "This provider does not use a cloud API key." :
