@@ -1,33 +1,46 @@
 # Freefall Desktop for Windows
 
-A native Windows Forms desktop shell for the existing Freefall Windows client. It does not replace or fork the Rust agent, Python brain, safety gate, screen capture, or accessibility implementation.
+This is a native Windows desktop companion for the existing Freefall agent. It uses the project's Rust Windows client and Python brain; it is not a replacement agent or a reimplementation of the planner.
 
-## Current first milestone
+## Implemented in this branch
 
-- Native Windows desktop window (no browser tab).
-- Task composer, Dry-run / Guide / Background mode selection.
-- Background mode requires an explicit target application name.
-- Time limit, live stdout/stderr activity, stop button.
-- Finds the installed `freefall-windows.exe` automatically or beside the desktop app.
-- Saves preferences under `%APPDATA%\Freefall\desktop.json`.
-- Detects an NVIDIA driver/GPU through `nvidia-smi` and displays the detected device. This is detection only: model GPU acceleration is configured by the selected inference provider, not enabled by this UI.
-- Runs without administrator elevation.
+- Native Windows Forms desktop application.
+- Task entry and execution using the existing Rust Windows client.
+- Dry-run, Guide and Background/private-app modes using the Windows capture and UI Automation backends.
+- Drive mode with an explicit warning/consent step. Drive currently uses the project's Python Windows CLI live runner because the Rust Windows client still refuses Drive until its own consent handshake is implemented.
+- Microphone recording through Windows audio capture (NAudio), then OpenAI speech-to-text. The recognized text is passed into the same Freefall task flow.
+- Provider/model settings for OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Ollama, LM Studio, vLLM, OpenAI-compatible servers and ChatGPT/Codex CLI.
+- Provider keys stored in Windows Credential Manager, not in the JSON preferences or TOML configuration.
+- Speech language and local server URL settings.
+- Live stdout/stderr, stop control, execution time limit and persistent desktop preferences.
+- NVIDIA GPU detection through `nvidia-smi`. Actual acceleration is performed by the selected model runtime (for example, Ollama or vLLM configured with CUDA); the desktop app does not install drivers or CUDA.
 
-## Build
+## Build the desktop app
 
 Requires Windows 10/11 and .NET 8 SDK:
 
 ```powershell
-dotnet publish .\clients\windows-desktop\Freefall.Desktop.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
+cd clients\windows-desktop
+.\Build-Windows.ps1
 ```
 
-Output: `clients\windows-desktop\bin\Release\net8.0-windows\win-x64\publish\Freefall.Desktop.exe`
+## Build the complete MSI
 
-Install the existing Freefall Windows MSI first so the Rust client and Python brain are available. The desktop shell discovers the client from the Freefall install folder or PATH.
+The full MSI build now publishes the desktop companion into the install tree and adds a Start-menu shortcut:
 
-## Known limitations in this milestone
+```powershell
+pwsh clients\windows\packaging\build-msi.ps1
+```
 
-- This is the first GUI shell, not yet feature parity with the macOS companion.
-- Voice capture / push-to-talk, onboarding and provider credentials UI are not implemented yet.
-- Drive mode remains unavailable because the Windows client requires an explicit consent UI before it can safely enable live input. This shell deliberately does not bypass that restriction.
-- NVIDIA detection does not install CUDA, drivers, models, or configure Ollama/vLLM. Use a provider that supports your GPU.
+The existing packaging script also builds the Rust client and stages the bundled Python brain and its pinned dependencies. It requires Rust, .NET 8 SDK, a matching host Python, WiX 5.0.2 and network access to fetch the pinned Python runtime and wheels.
+
+## Configuration and data
+
+- Desktop preferences: `%APPDATA%\Freefall\desktop.json`.
+- Freefall model configuration: `%USERPROFILE%\.config\freefall\config.toml`.
+- API credentials: Windows Credential Manager entries prefixed with `Freefall/`.
+- Task logs and brain data remain in Freefall's normal user data locations.
+
+## Not yet at macOS feature parity
+
+The current branch is a functional Windows companion milestone, not a claim of 100% feature parity. Remaining work includes continuous push-to-talk/global hotkeys, native Windows Live multimodal sessions, native Drive consent integration in the Rust client, local Parakeet/Canary/Whisper speech-model management, app-specific notes/history UI, updater, first-run onboarding and a complete permission/diagnostics wizard. These should be added and tested before calling the Windows app production-ready.
