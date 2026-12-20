@@ -394,7 +394,14 @@ internal sealed class MainForm : Form
                 : mode == "guide"
                     ? "Guide mode shows suggested actions for you to perform."
                     : "Background mode works inside the selected app without moving your pointer.";
-        var message = $"Before the task starts, Freefall will capture {capture} and send screen images to {provider}.\r\n\r\n{action}\r\n\r\nYou can stop a run with Esc twice or the STOP button. Continue?";
+        var safetyRecipient = settings.Decider switch
+        {
+            "openai" when settings.Provider != "openai" => "OpenAI (cloud safety checker; it receives action details)",
+            "openai" => "OpenAI (same provider as the planner)",
+            "same" => provider,
+            _ => "local/offline safety checker"
+        };
+        var message = $"Before the task starts, Freefall will capture {capture} and send screen images, your task prompt and relevant visible app text to {provider}.\r\nSafety checker: {safetyRecipient}.\r\n\r\n{action}\r\n\r\nYou can stop a run with Esc twice or the STOP button. Continue?";
         return MessageBox.Show(this, message, "Freefall screen-sharing and control consent",
             MessageBoxButtons.YesNo, mode == "drive" ? MessageBoxIcon.Warning : MessageBoxIcon.Information) == DialogResult.Yes;
     }
