@@ -8,6 +8,7 @@ internal sealed class SettingsDialog : Form
     private readonly TextBox model = new();
     private readonly TextBox key = new();
     private readonly TextBox speechKey = new();
+    private readonly ToolTip modelTip = new();
     private readonly ComboBox decider = new();
     private readonly ComboBox stt = new();
     private readonly TextBox language = new();
@@ -83,7 +84,6 @@ internal sealed class SettingsDialog : Form
         AddLabel(fields, "Model", 1);
         StyleText(model); fields.Controls.Add(model, 1, 1);
         model.PlaceholderText = "Vision-capable model with tool calling";
-        var modelTip = new ToolTip();
         modelTip.SetToolTip(model, "Freefall sends screen images and uses tool/function calls. Choose a vision-capable model that supports tool calling; a text-only model cannot operate the desktop.");
 
         AddLabel(fields, "API key", 2);
