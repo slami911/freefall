@@ -881,7 +881,15 @@ internal sealed class MainForm : Form
         {
             try
             {
-                var start = new ProcessStartInfo("nvidia-smi", "--query-gpu=name --format=csv,noheader")
+                var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
+                var candidates = new[]
+                {
+                    Path.Combine(programFiles, "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"),
+                    Path.Combine(system, "nvidia-smi.exe")
+                };
+                var nvidiaSmi = candidates.FirstOrDefault(File.Exists) ?? "nvidia-smi";
+                var start = new ProcessStartInfo(nvidiaSmi, "--query-gpu=name --format=csv,noheader")
                 {
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
