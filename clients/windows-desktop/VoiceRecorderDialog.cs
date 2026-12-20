@@ -45,7 +45,13 @@ internal sealed class VoiceRecorderDialog : Form
         var cancel = new Button { Text = "CANCEL", DialogResult = DialogResult.Cancel, Size = new Size(90, 30), Location = new Point(165, 160), BackColor = Color.FromArgb(31, 39, 53), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
         Controls.Add(cancel);
         CancelButton = cancel;
-        FormClosing += async (_, _) => { if (recording) await StopCaptureAsync(false); };
+        FormClosing += async (_, e) =>
+        {
+            if (!recording) return;
+            e.Cancel = true;
+            await StopCaptureAsync(false);
+            BeginInvoke(new Action(Close));
+        };
     }
 
     private void StartCapture()
@@ -79,13 +85,35 @@ internal sealed class VoiceRecorderDialog : Form
         }
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            input?.Dispose();
+            writer?.Dispose();
+            audio.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
     private async Task StopCaptureAsync(bool accept)
     {
         if (input is not null && recording)
         {
             recording = false;
-            input.StopRecording();
-            if (stopped is not null) await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            try
+            {
+                input.StopRecording();
+                if (stopped is not null) await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (Exception ex)
+            {
+                state.Text = "Could not stop microphone cleanly: " + ex.Message;
+                input?.Dispose(); input = null;
+                writer?.Dispose(); writer = null;
+                WavData = [];
+                return;
+            }
         }
         writer?.Dispose(); writer = null;
         if (!accept) { WavData = []; return; }
