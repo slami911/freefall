@@ -23,11 +23,56 @@ internal sealed class AppSettings
 
 internal static class Program
 {
+    internal static string LogDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Freefall", "Logs");
+    internal static string LogFile => Path.Combine(LogDirectory, "desktop.log");
+
     [STAThread]
     private static void Main()
     {
-        ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm());
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ReportFatal("UI thread", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            ReportFatal("Unhandled process exception", e.ExceptionObject as Exception
+                ?? new Exception(Convert.ToString(e.ExceptionObject) ?? "Unknown fatal error"));
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            WriteLog("Unobserved task exception", e.Exception);
+            e.SetObserved();
+        };
+
+        try
+        {
+            ApplicationConfiguration.Initialize();
+            Application.Run(new MainForm());
+        }
+        catch (Exception ex)
+        {
+            ReportFatal("Application startup", ex);
+        }
+    }
+
+    private static void ReportFatal(string source, Exception ex)
+    {
+        WriteLog(source, ex);
+        try
+        {
+            MessageBox.Show(
+                $"Freefall could not continue. A diagnostic log was saved here:\n{LogFile}\n\n{ex.GetType().Name}: {ex.Message}",
+                "Freefall - startup error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        catch { }
+    }
+
+    private static void WriteLog(string source, Exception ex)
+    {
+        try
+        {
+            Directory.CreateDirectory(LogDirectory);
+            File.AppendAllText(LogFile,
+                $"[{DateTimeOffset.Now:O}] {source}\r\n{ex}\r\n{new string('-', 72)}\r\n");
+        }
+        catch { }
     }
 }
 
@@ -80,6 +125,7 @@ internal sealed class MainForm : Form
     public MainForm()
     {
         Text = "Freefall";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(780, 680);
         Size = new Size(980, 790);
@@ -104,7 +150,7 @@ internal sealed class MainForm : Form
         menu.Items.Add("Talk (Ctrl+Shift+Space)", null, (_, _) => StartVoiceFromShortcut());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Close());
-        trayIcon.Icon = SystemIcons.Application;
+        trayIcon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         trayIcon.Text = "Freefall Desktop";
         trayIcon.ContextMenuStrip = menu;
         trayIcon.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
@@ -151,14 +197,14 @@ internal sealed class MainForm : Form
         var header = new Panel { Dock = DockStyle.Fill, BackColor = Back };
         var title = new Label { Text = "freefall", Font = new Font("Segoe UI Semibold", 27, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(0, 0) };
         var subtitle = new Label { Text = "DESKTOP AGENT  •  WINDOWS", ForeColor = Muted, Font = new Font("Segoe UI", 9, FontStyle.Bold), AutoSize = true, Location = new Point(3, 45) };
-        var settingsButton = new Button { Text = "SET CLIENT", Size = new Size(105, 32), FlatStyle = FlatStyle.Flat, BackColor = Field, ForeColor = White, Anchor = AnchorStyles.Top | AnchorStyles.Right, Location = new Point(520, 16) };
-        settingsButton.FlatAppearance.BorderSize = 0;
-        settingsButton.Click += (_, _) =>
+        var clientButton = new Button { Text = "LOCATE CLIENT", Size = new Size(125, 32), FlatStyle = FlatStyle.Flat, BackColor = Field, ForeColor = White, Anchor = AnchorStyles.Top | AnchorStyles.Right, Location = new Point(520, 16) };
+        clientButton.FlatAppearance.BorderSize = 0;
+        clientButton.Click += (_, _) =>
         {
             using var dialog = new OpenFileDialog { Title = "Select Freefall Windows client", Filter = "Freefall client|freefall-windows.exe|Executable files|*.exe" };
             if (dialog.ShowDialog(this) == DialogResult.OK) { settings.ClientPath = dialog.FileName; SaveSettings(); AppendOutput("Client path saved: " + dialog.FileName + Environment.NewLine); }
         };
-        header.Controls.Add(settingsButton);
+        header.Controls.Add(clientButton);
         gpuStatus.Text = "Checking NVIDIA GPU…";
         gpuStatus.ForeColor = Muted;
         gpuStatus.AutoSize = true;
@@ -537,6 +583,8 @@ internal sealed class MainForm : Form
         if (!string.IsNullOrWhiteSpace(settings.ClientPath)) candidates.Add(settings.ClientPath);
         candidates.Add(Path.Combine(AppContext.BaseDirectory, "bin", "freefall-windows.exe"));
         candidates.Add(Path.Combine(AppContext.BaseDirectory, "freefall-windows.exe"));
+        // The desktop executable is installed in <root>\\desktop; the client is a sibling in <root>\\bin.
+        candidates.Add(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "bin", "freefall-windows.exe")));
         var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         candidates.Add(Path.Combine(pf, "Freefall", "bin", "freefall-windows.exe"));
         candidates.Add(Path.Combine(pf, "Freefall", "freefall-windows.exe"));
