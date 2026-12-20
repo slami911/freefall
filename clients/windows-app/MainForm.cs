@@ -116,7 +116,7 @@ internal sealed class MainForm : Form
         finally
         {
             active?.Dispose(); active = null;
-            run.Enabled = true; stop.Enabled = false;
+            if (!IsDisposed) { run.Enabled = true; stop.Enabled = false; }
         }
     }
 
