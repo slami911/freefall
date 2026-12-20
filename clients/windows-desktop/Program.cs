@@ -10,6 +10,12 @@ internal sealed class AppSettings
     public string Mode { get; set; } = "dry-run";
     public string PrivateApp { get; set; } = "";
     public int Seconds { get; set; } = 180;
+    public string Provider { get; set; } = "openrouter";
+    public string Model { get; set; } = "google/gemini-3.1-flash-lite";
+    public string Decider { get; set; } = "local";
+    public string Stt { get; set; } = "openai:gpt-4o-mini-transcribe";
+    public string SttLanguage { get; set; } = "";
+    public string BaseUrl { get; set; } = "";
 }
 
 internal static class Program
@@ -37,6 +43,8 @@ internal sealed class MainForm : Form
     private readonly Label gpuStatus = new();
     private readonly Button runButton = new();
     private readonly Button stopButton = new();
+    private readonly Button settingsButton = new();
+    private readonly Button talkButton = new();
     private Process? activeProcess;
 
     private static readonly Color Back = Color.FromArgb(14, 17, 24);
@@ -111,8 +119,8 @@ internal sealed class MainForm : Form
         modeLabel.Location = new Point(18, 145);
         taskPanel.Controls.Add(modeLabel);
         modeBox.DropDownStyle = ComboBoxStyle.DropDownList;
-        modeBox.Items.AddRange(["Dry run (safe preview)", "Guide (you perform actions)", "Background (selected app only)"]);
-        modeBox.SelectedIndex = Math.Max(0, Array.IndexOf(new[] { "dry-run", "guide", "background" }, settings.Mode));
+        modeBox.Items.AddRange(["Dry run (safe preview)", "Guide (you perform actions)", "Background (selected app only)", "Drive (live mouse & keyboard)"]);
+        modeBox.SelectedIndex = Math.Max(0, Array.IndexOf(new[] { "dry-run", "guide", "background", "drive" }, settings.Mode));
         StyleCombo(modeBox);
         modeBox.Location = new Point(18, 168);
         modeBox.Size = new Size(280, 34);
@@ -167,6 +175,22 @@ internal sealed class MainForm : Form
         status.AutoSize = true;
         status.Location = new Point(2, 14);
         footer.Controls.Add(status);
+        settingsButton.Text = "SETTINGS";
+        StyleButton(settingsButton, Field);
+        settingsButton.Size = new Size(105, 38);
+        settingsButton.Location = new Point(410, 4);
+        settingsButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        settingsButton.Click += (_, _) => OpenSettings();
+        footer.Controls.Add(settingsButton);
+
+        talkButton.Text = "TALK";
+        StyleButton(talkButton, Color.FromArgb(42, 91, 82));
+        talkButton.Size = new Size(105, 38);
+        talkButton.Location = new Point(520, 4);
+        talkButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        talkButton.Click += async (_, _) => await RunVoiceAsync();
+        footer.Controls.Add(talkButton);
+
         stopButton.Text = "STOP";
         StyleButton(stopButton, Color.FromArgb(61, 42, 49));
         stopButton.Size = new Size(100, 38);
@@ -190,7 +214,9 @@ internal sealed class MainForm : Form
             output.Width = outputPanel.Width - 36;
             output.Height = outputPanel.Height - 58;
             gpuStatus.Left = Math.Max(640, header.Width - gpuStatus.Width - 4);
-            stopButton.Left = footer.Width - 250;
+            settingsButton.Left = footer.Width - 460;
+            talkButton.Left = footer.Width - 350;
+            stopButton.Left = footer.Width - 240;
             runButton.Left = footer.Width - 140;
         };
         root.PerformLayout();
@@ -206,7 +232,10 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, "Could not find freefall-windows.exe. Install Freefall or choose the executable in Settings.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        var mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", _ => "dry-run" };
+        var mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", 3 => "drive", _ => "dry-run" };
+        if (mode == "drive" && MessageBox.Show(this,
+            "Drive mode gives Freefall control of your real mouse and keyboard. It can click, type and change things on your PC. Press Esc twice or click STOP to interrupt. Continue?",
+            "Enable live control", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         if (mode == "background" && string.IsNullOrWhiteSpace(appBox.Text))
         {
             MessageBox.Show(this, "Background mode requires a target app name, for example: notepad.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -221,6 +250,7 @@ internal sealed class MainForm : Form
         start.ArgumentList.Add("--mode"); start.ArgumentList.Add(mode);
         start.ArgumentList.Add("--seconds"); start.ArgumentList.Add(((int)secondsBox.Value).ToString());
         if (mode == "background") { start.ArgumentList.Add("--private"); start.ArgumentList.Add(appBox.Text.Trim()); }
+        ApplyCredentials(start);
 
         try
         {
@@ -273,6 +303,81 @@ internal sealed class MainForm : Form
         appBox.BackColor = bg ? Field : Panel;
     }
 
+    private void OpenSettings()
+    {
+        using var dialog = new SettingsDialog(settings);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            SaveSettings();
+            AppendOutput("Settings saved. Provider: " + settings.Provider + ":" + settings.Model + Environment.NewLine);
+        }
+    }
+
+    private void ApplyCredentials(ProcessStartInfo start)
+    {
+        var env = settings.Provider switch
+        {
+            "openai" => "OPENAI_API_KEY",
+            "anthropic" => "ANTHROPIC_API_KEY",
+            "gemini" => "GEMINI_API_KEY",
+            "openrouter" => "OPENROUTER_API_KEY",
+            "deepseek" => "DEEPSEEK_API_KEY",
+            "openai-compatible" => "OPENAI_COMPATIBLE_API_KEY",
+            _ => ""
+        };
+        if (env.Length > 0 && WindowsCredentialStore.Read(env) is { Length: > 0 } secret) start.Environment[env] = secret;
+        foreach (var name in new[] { "OPENAI_API_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY" })
+            if (WindowsCredentialStore.Read(name) is { Length: > 0 } value) start.Environment[name] = value;
+    }
+
+    private string? ResolvePython()
+    {
+        var candidates = new[]
+        {
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "brain", "python", "python.exe")),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Freefall", "brain", "python", "python.exe")
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private async Task RunVoiceAsync()
+    {
+        var python = ResolvePython();
+        if (python is null)
+        {
+            MessageBox.Show(this, "The bundled Freefall Python runtime was not found. Install the complete Freefall Windows package first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var live = modeBox.SelectedIndex == 3;
+        if (live && MessageBox.Show(this, "Voice + Drive mode will listen to your microphone and control your real mouse and keyboard. Continue?",
+            "Live voice control", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        var start = new ProcessStartInfo(python) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add("-I"); start.ArgumentList.Add("-B"); start.ArgumentList.Add("-m"); start.ArgumentList.Add("freefall.cli");
+        start.ArgumentList.Add("run"); start.ArgumentList.Add("--voice");
+        if (live) { start.ArgumentList.Add("--live"); start.ArgumentList.Add("--yes-live"); }
+        ApplyCredentials(start);
+        output.Clear();
+        AppendOutput("Microphone session starting. Speak when the microphone is ready.\r\n");
+        try
+        {
+            activeProcess = new Process { StartInfo = start, EnableRaisingEvents = true };
+            activeProcess.OutputDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(new Action(() => AppendOutput(e.Data + Environment.NewLine))); };
+            activeProcess.ErrorDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(new Action(() => AppendOutput("[!] " + e.Data + Environment.NewLine))); };
+            activeProcess.Exited += (_, _) => BeginInvoke(new Action(() =>
+            {
+                var code = activeProcess?.ExitCode ?? -1;
+                AppendOutput($"\r\nVoice session finished (exit code {code}).\r\n");
+                status.Text = code == 0 ? "Voice task finished" : "Voice session stopped or failed";
+                SetBusy(false);
+                activeProcess?.Dispose(); activeProcess = null;
+            }));
+            activeProcess.Start(); activeProcess.BeginOutputReadLine(); activeProcess.BeginErrorReadLine();
+            SetBusy(true); status.Text = "Listening…"; status.ForeColor = Color.LightGreen;
+        }
+        catch (Exception ex) { AppendOutput("Voice start failed: " + ex.Message + Environment.NewLine); SetBusy(false); }
+        await Task.CompletedTask;
+    }
+
     private string? ResolveClient()
     {
         var candidates = new List<string>();
@@ -296,7 +401,7 @@ internal sealed class MainForm : Form
 
     private void SaveSettings()
     {
-        settings.Mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", _ => "dry-run" };
+        settings.Mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", 3 => "drive", _ => "dry-run" };
         settings.PrivateApp = appBox.Text.Trim();
         settings.Seconds = (int)secondsBox.Value;
         try { Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!); File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true })); }
