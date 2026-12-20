@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Net;
+using System.Net.Sockets;
 using System.Drawing.Drawing2D;
 using System.Text.Json;
 
@@ -305,6 +307,8 @@ internal sealed class MainForm : Form
         output.Clear();
         AppendOutput("Starting Freefall…\r\n");
         var start = new ProcessStartInfo(client) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add("--brain");
+        start.ArgumentList.Add($"ws://127.0.0.1:{FindFreePort()}/v1/session");
         start.ArgumentList.Add("--text"); start.ArgumentList.Add(task);
         start.ArgumentList.Add("--mode"); start.ArgumentList.Add(mode);
         start.ArgumentList.Add("--seconds"); start.ArgumentList.Add(((int)secondsBox.Value).ToString());
@@ -370,6 +374,13 @@ internal sealed class MainForm : Form
             SaveSettings();
             AppendOutput("Settings saved. Provider: " + settings.Provider + ":" + settings.Model + Environment.NewLine);
         }
+    }
+
+    private static int FindFreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private void ApplyCredentials(ProcessStartInfo start)
