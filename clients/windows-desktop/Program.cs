@@ -123,6 +123,7 @@ internal sealed class MainForm : Form
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
     private Process? activeProcess;
+    private bool hotkeyRegistered;
 
     private static readonly Color Back = Color.FromArgb(14, 17, 24);
     private static readonly Color Panel = Color.FromArgb(23, 28, 38);
@@ -186,6 +187,11 @@ internal sealed class MainForm : Form
 
     private void BuildTray()
     {
+        if (Program.SmokeTest)
+        {
+            Program.WriteTrace("Smoke-test mode; system tray skipped.");
+            return;
+        }
         // GitHub's headless Windows runner may not have an Explorer notification
         // area. The main window must still work without a tray shell.
         try
@@ -219,13 +225,19 @@ internal sealed class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        if (!RegisterHotKey(Handle, HotkeyId, ModControl | ModShift | ModNoRepeat, 0x20))
+        if (Program.SmokeTest) return;
+        hotkeyRegistered = RegisterHotKey(Handle, HotkeyId, ModControl | ModShift | ModNoRepeat, 0x20);
+        if (!hotkeyRegistered)
             status.Text = "Global talk shortcut unavailable (Ctrl+Shift+Space is in use)";
     }
 
     protected override void OnHandleDestroyed(EventArgs e)
     {
-        UnregisterHotKey(Handle, HotkeyId);
+        if (hotkeyRegistered)
+        {
+            UnregisterHotKey(Handle, HotkeyId);
+            hotkeyRegistered = false;
+        }
         base.OnHandleDestroyed(e);
     }
 
