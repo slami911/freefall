@@ -20,7 +20,7 @@ A native Windows companion for the Freefall agent. It reuses the repository's Ru
 - Windows 10 22H2 or Windows 11, x64.
 - The MSI includes the Freefall Windows client, its bundled Python brain and the .NET desktop application. A separate .NET installation is not required to run the MSI build.
 - Cloud providers require their own API key and may charge for usage.
-- Ollama, LM Studio and vLLM are external local model servers; they are not bundled. Install and start one, download a model it supports, then select its local endpoint in Settings. The Ollama default is the smaller vision-capable `qwen3-vl:2b` (about 1.9 GB download); it requires Ollama 0.12.7 or newer. Larger variants need substantially more memory, and actual runtime memory exceeds the model file size.
+- Ollama, LM Studio and vLLM are external local model servers; they are not bundled. Install and start one, download a model it supports, then select its local endpoint in Settings. The Ollama default is the smaller vision-capable `qwen3-vl:2b-instruct` (about 1.9 GB download); it requires Ollama 0.12.7 or newer. Larger variants need substantially more memory, and actual runtime memory exceeds the model file size.
 - A local Whisper server is also external. The app can send audio to its loopback endpoint, but does not install the Whisper server or its speech model.
 - NVIDIA acceleration requires a compatible NVIDIA GPU, current driver and a model runtime built with the appropriate GPU support. The app does not install NVIDIA drivers, CUDA, Ollama, or model weights.
 - The MSI is currently unsigned; Windows SmartScreen may display a publisher warning until a trusted code-signing certificate is used.
