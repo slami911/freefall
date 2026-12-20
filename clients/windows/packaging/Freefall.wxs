@@ -53,6 +53,11 @@
                   Description="Start the Freefall brain and give it tasks"
                   Target="[INSTALLFOLDER]freefall.cmd"
                   WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="FreefallDesktopStart"
+                  Name="Freefall Desktop"
+                  Description="Open the Freefall Windows desktop agent"
+                  Target="[INSTALLFOLDER]desktop\Freefall.Desktop.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\Freefall" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
