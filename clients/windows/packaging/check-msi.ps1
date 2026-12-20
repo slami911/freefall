@@ -124,27 +124,42 @@ if ($DesktopIconLink.TargetPath -ne $DesktopWant) { throw "the desktop shortcut 
 if ($DesktopIconLink.IconLocation -notmatch "Freefall.Desktop.exe|Freefall.Desktop") { throw "the desktop shortcut does not reference the Freefall icon: '$($DesktopIconLink.IconLocation)'" }
 Write-Host "Desktop shortcut: Freefall -> $($DesktopIconLink.TargetPath)"
 
-# Exercise the actual installed GUI executable. The previous check only verified
-# that the file and shortcut existed; it never launched the desktop process.
+# Exercise the actual installed GUI executable and its bundled runtime.
 $DesktopExe = Join-Path $InstallDir "desktop\Freefall.Desktop.exe"
+$DesktopLog = Join-Path $env:LOCALAPPDATA "Freefall\Logs\desktop.log"
+if (Test-Path -LiteralPath $DesktopLog) { Remove-Item -LiteralPath $DesktopLog -Force }
 $DesktopProcess = Start-Process -FilePath $DesktopExe -ArgumentList "--smoke-test" -WorkingDirectory (Split-Path -Parent $DesktopExe) -PassThru
 try {
   if (-not $DesktopProcess.WaitForInputIdle(15000)) {
     $DesktopProcess.Refresh()
     if ($DesktopProcess.HasExited) { throw "Freefall Desktop exited during startup (exit code $($DesktopProcess.ExitCode))" }
   }
-  Start-Sleep -Seconds 3
-  $DesktopProcess.Refresh()
-  if ($DesktopProcess.HasExited) {
-    $log = Join-Path $env:LOCALAPPDATA "Freefall\Logs\desktop.log"
-    if (Test-Path $log) {
-      Write-Host "Freefall startup diagnostics:"
-      Get-Content $log | ForEach-Object { Write-Host $_ }
-    } else {
-      Write-Host "No desktop startup log was created."
+
+  # The app must prove that both the Rust client and bundled Python brain can
+  # execute, not merely that the MSI copied their files.
+  $RuntimePassed = $false
+  $Deadline = (Get-Date).AddSeconds(45)
+  do {
+    $DesktopProcess.Refresh()
+    if ($DesktopProcess.HasExited) {
+      if (Test-Path -LiteralPath $DesktopLog) { Get-Content $DesktopLog | ForEach-Object { Write-Host $_ } }
+      throw "Freefall Desktop exited during its runtime self-test (exit code $($DesktopProcess.ExitCode))"
     }
-    throw "Freefall Desktop crashed after launch (exit code $($DesktopProcess.ExitCode))"
+    if (Test-Path -LiteralPath $DesktopLog) {
+      $LogText = Get-Content -LiteralPath $DesktopLog -Raw
+      if ($LogText -match "Runtime self-test completed successfully\\.") { $RuntimePassed = $true; break }
+      if ($LogText -match "self-test failed") {
+        Get-Content -LiteralPath $DesktopLog | ForEach-Object { Write-Host $_ }
+        throw "Freefall Desktop runtime self-test failed"
+      }
+    }
+    Start-Sleep -Seconds 1
+  } while ((Get-Date) -lt $Deadline)
+  if (-not $RuntimePassed) {
+    if (Test-Path -LiteralPath $DesktopLog) { Get-Content $DesktopLog | ForEach-Object { Write-Host $_ } }
+    throw "Freefall Desktop did not complete its runtime self-test within 45 seconds"
   }
+
   if ($DesktopProcess.MainWindowHandle -eq [IntPtr]::Zero) { throw "Freefall Desktop is running but did not create its main window" }
   if ($DesktopProcess.MainWindowTitle -cne "Freefall") {
     throw "Freefall Desktop did not reach its main window. Actual window title: '$($DesktopProcess.MainWindowTitle)'"
@@ -152,7 +167,7 @@ try {
   $ExeIcon = [System.Drawing.Icon]::ExtractAssociatedIcon($DesktopExe)
   if ($null -eq $ExeIcon) { throw "Freefall Desktop executable has no embedded application icon" }
   $ExeIcon.Dispose()
-  Write-Host "Desktop GUI launch: PASS (main window and embedded icon)"
+  Write-Host "Desktop GUI launch and runtime self-test: PASS (main window, icon, Rust client and Python brain)"
 } finally {
   if (-not $DesktopProcess.HasExited) {
     [void]$DesktopProcess.CloseMainWindow()
