@@ -11,6 +11,10 @@ on:
       - "clients/windows-desktop/**"
       - ".github/workflows/windows-desktop.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
