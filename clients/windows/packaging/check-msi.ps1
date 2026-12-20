@@ -117,6 +117,27 @@ $DesktopWant = Join-Path $InstallDir "desktop\Freefall.Desktop.exe"
 if ($DesktopLink.TargetPath -ne $DesktopWant) { throw "the desktop Start menu entry points at '$($DesktopLink.TargetPath)', expected '$DesktopWant'" }
 Write-Host "Start menu: Freefall Desktop -> $($DesktopLink.TargetPath)"
 
+# Exercise the actual installed GUI executable. The previous check only verified
+# that the file and shortcut existed; it never launched the desktop process.
+$DesktopExe = Join-Path $InstallDir "desktop\\Freefall.Desktop.exe"
+$DesktopProcess = Start-Process -FilePath $DesktopExe -WorkingDirectory (Split-Path -Parent $DesktopExe) -PassThru
+try {
+  if (-not $DesktopProcess.WaitForInputIdle(15000)) {
+    $DesktopProcess.Refresh()
+    if ($DesktopProcess.HasExited) { throw "Freefall Desktop exited during startup (exit code $($DesktopProcess.ExitCode))" }
+  }
+  Start-Sleep -Seconds 3
+  $DesktopProcess.Refresh()
+  if ($DesktopProcess.HasExited) { throw "Freefall Desktop crashed after launch (exit code $($DesktopProcess.ExitCode))" }
+  if ($DesktopProcess.MainWindowHandle -eq [IntPtr]::Zero) { throw "Freefall Desktop is running but did not create its main window" }
+  Write-Host "Desktop GUI launch: PASS (main window handle $($DesktopProcess.MainWindowHandle))"
+} finally {
+  if (-not $DesktopProcess.HasExited) {
+    [void]$DesktopProcess.CloseMainWindow()
+    if (-not $DesktopProcess.WaitForExit(5000)) { $DesktopProcess.Kill() }
+  }
+}
+
 $Python = Join-Path $InstallDir "brain\python\python.exe"
 & $Python -I -B -c "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('installed brain imports')"
 if ($LASTEXITCODE -ne 0) { throw "the installed brain does not import" }
