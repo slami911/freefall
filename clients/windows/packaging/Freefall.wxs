@@ -69,10 +69,10 @@
         <Shortcut Id="FreefallDesktopShortcut"
                   Name="Freefall"
                   Description="Open the Freefall Windows desktop agent"
-                  Target="[INSTALLFOLDER]desktop\\Freefall.Desktop.exe"
+                  Target="[INSTALLFOLDER]desktop\Freefall.Desktop.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="FreefallDesktopIcon" />
-        <RegistryValue Root="HKCU" Key="Software\\Freefall" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Freefall" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
 
