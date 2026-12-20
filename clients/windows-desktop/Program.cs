@@ -34,6 +34,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         SmokeTest = args.Contains("--smoke-test", StringComparer.OrdinalIgnoreCase);
+        WriteTrace("Process entry point reached.");
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => ReportFatal("UI thread", e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -47,7 +48,9 @@ internal static class Program
 
         try
         {
+            WriteTrace("Initializing WinForms.");
             ApplicationConfiguration.Initialize();
+            WriteTrace("Creating main window.");
             Application.Run(new MainForm());
         }
         catch (Exception ex)
@@ -64,6 +67,16 @@ internal static class Program
             MessageBox.Show(
                 $"Freefall could not continue. A diagnostic log was saved here:\n{LogFile}\n\n{ex.GetType().Name}: {ex.Message}",
                 "Freefall - startup error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        catch { }
+    }
+
+    internal static void WriteTrace(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(LogDirectory);
+            File.AppendAllText(LogFile, $"[{DateTimeOffset.Now:O}] {message}\r\n");
         }
         catch { }
     }
@@ -99,7 +112,7 @@ internal sealed class MainForm : Form
     private readonly Button settingsButton = new();
     private readonly Button testButton = new();
     private readonly Button talkButton = new();
-    private readonly NotifyIcon trayIcon = new();
+    private NotifyIcon? trayIcon;
     private const int HotkeyId = 0xF101;
     private const int WmHotkey = 0x0312;
     private const uint ModControl = 0x0002;
@@ -120,8 +133,9 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
+        Program.WriteTrace("MainForm constructor entered.");
         Text = "Freefall";
-        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
+        Icon = LoadAppIcon();
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(780, 680);
         Size = new Size(980, 790);
@@ -132,11 +146,17 @@ internal sealed class MainForm : Form
         DoubleBuffered = true;
 
         firstRun = !File.Exists(settingsPath);
+        Program.WriteTrace("Loading desktop settings.");
         LoadSettings();
+        Program.WriteTrace("Initializing optional system tray.");
         BuildTray();
+        Program.WriteTrace("Building main window controls.");
         BuildInterface();
+        Program.WriteTrace("Checking bundled runtime.");
         CheckRuntime();
+        Program.WriteTrace("Starting NVIDIA detection.");
         RefreshGpuStatus();
+        Program.WriteTrace("MainForm initialization complete.");
         Shown += (_, _) =>
         {
             if (!firstRun || Program.SmokeTest) return;
@@ -149,12 +169,33 @@ internal sealed class MainForm : Form
                 OpenSettings();
             }));
         };
-        FormClosing += (_, _) => { SaveSettings(); StopProcess(); trayIcon.Visible = false; trayIcon.Dispose(); };
+        FormClosing += (_, _) => { SaveSettings(); StopProcess(); if (trayIcon is not null) { trayIcon.Visible = false; trayIcon.Dispose(); trayIcon = null; } };
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) Hide(); };
+    }
+
+    private static Icon LoadAppIcon()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "freefall.ico");
+        try { return File.Exists(path) ? new Icon(path) : SystemIcons.Application; }
+        catch (Exception ex)
+        {
+            Program.WriteLog("Application icon load", ex);
+            return SystemIcons.Application;
+        }
     }
 
     private void BuildTray()
     {
+        // GitHub's headless Windows runner may not have an Explorer notification
+        // area. The main window must still work without a tray shell.
+        try
+        {
+            if (Process.GetProcessesByName("explorer").Length == 0)
+            {
+                Program.WriteTrace("Explorer shell not present; tray icon skipped.");
+                return;
+            }
+            trayIcon = new NotifyIcon();
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open Freefall", null, (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); });
         menu.Items.Add("Talk (Ctrl+Shift+Space)", null, (_, _) => StartVoiceFromShortcut());
@@ -165,6 +206,13 @@ internal sealed class MainForm : Form
         trayIcon.ContextMenuStrip = menu;
         trayIcon.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
         trayIcon.Visible = true;
+        }
+        catch (Exception ex)
+        {
+            Program.WriteLog("System tray initialization", ex);
+            trayIcon?.Dispose();
+            trayIcon = null;
+        }
     }
 
     protected override void OnHandleCreated(EventArgs e)
