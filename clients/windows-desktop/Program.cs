@@ -125,7 +125,7 @@ internal sealed class MainForm : Form
     public MainForm()
     {
         Text = "Freefall";
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(780, 680);
         Size = new Size(980, 790);
@@ -150,7 +150,7 @@ internal sealed class MainForm : Form
         menu.Items.Add("Talk (Ctrl+Shift+Space)", null, (_, _) => StartVoiceFromShortcut());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Close());
-        trayIcon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
+        trayIcon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         trayIcon.Text = "Freefall Desktop";
         trayIcon.ContextMenuStrip = menu;
         trayIcon.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
@@ -613,18 +613,34 @@ internal sealed class MainForm : Form
         catch (Exception ex) { AppendOutput("Could not save preferences: " + ex.Message + Environment.NewLine); }
     }
 
-    private void RefreshGpuStatus()
+    private async void RefreshGpuStatus()
     {
-        try
+        gpuStatus.Text = "Checking NVIDIA GPU…";
+        var result = await Task.Run(() =>
         {
-            var start = new ProcessStartInfo("nvidia-smi", "--query-gpu=name --format=csv,noheader") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-            using var p = Process.Start(start);
-            if (p is null) throw new Exception();
-            var name = p.StandardOutput.ReadToEnd().Trim();
-            p.WaitForExit(1500);
-            gpuStatus.Text = p.ExitCode == 0 && name.Length > 0 ? "NVIDIA  •  " + name : "NVIDIA GPU not detected";
-            gpuStatus.ForeColor = p.ExitCode == 0 && name.Length > 0 ? Color.LightGreen : Muted;
-        }
-        catch { gpuStatus.Text = "NVIDIA GPU not detected"; gpuStatus.ForeColor = Muted; }
+            try
+            {
+                var start = new ProcessStartInfo("nvidia-smi", "--query-gpu=name --format=csv,noheader")
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+                using var p = Process.Start(start);
+                if (p is null) return (Found: false, Name: "");
+                if (!p.WaitForExit(2500))
+                {
+                    try { p.Kill(true); } catch { }
+                    return (Found: false, Name: "");
+                }
+                var name = p.StandardOutput.ReadToEnd().Trim();
+                return (Found: p.ExitCode == 0 && name.Length > 0, Name: name);
+            }
+            catch { return (Found: false, Name: ""); }
+        });
+        if (IsDisposed || !IsHandleCreated) return;
+        gpuStatus.Text = result.Found ? "NVIDIA  •  " + result.Name : "NVIDIA GPU not detected";
+        gpuStatus.ForeColor = result.Found ? Color.LightGreen : Muted;
     }
 }
