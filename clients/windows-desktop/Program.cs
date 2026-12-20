@@ -401,6 +401,9 @@ internal sealed class MainForm : Form
 
     private async Task RunVoiceAsync()
     {
+        if (MessageBox.Show(this,
+            "Voice recording is transcribed by OpenAI over the internet. The recognized text is then sent to your selected Freefall planner, and screenshots may be shared according to the selected mode. Continue?",
+            "Voice privacy notice", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
         var key = WindowsCredentialStore.Read("OPENAI_API_KEY");
         if (string.IsNullOrWhiteSpace(key))
         {
