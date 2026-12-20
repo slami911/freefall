@@ -64,7 +64,7 @@
       </Component>
     </StandardDirectory>
 
-    <StandardDirectory Id="CommonDesktopFolder">
+    <StandardDirectory Id="DesktopFolder">
       <Component Id="DesktopShortcut" Guid="6B4E1A72-8D39-4A6B-9D1C-2F0A7E5B3C84">
         <Shortcut Id="FreefallDesktopShortcut"
                   Name="Freefall"
