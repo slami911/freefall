@@ -64,7 +64,7 @@
       </Component>
     </StandardDirectory>
 
-    <StandardDirectory Id="DesktopFolder">
+    <StandardDirectory Id="CommonDesktopFolder">
       <Component Id="DesktopShortcut" Guid="6B4E1A72-8D39-4A6B-9D1C-2F0A7E5B3C84">
         <Shortcut Id="FreefallDesktopShortcut"
                   Name="Freefall"
@@ -72,7 +72,7 @@
                   Target="[INSTALLFOLDER]desktop\Freefall.Desktop.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="FreefallDesktopIcon" />
-        <RegistryValue Root="HKCU" Key="Software\Freefall" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\Freefall" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
 
