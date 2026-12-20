@@ -177,7 +177,7 @@ internal sealed class SettingsDialog : Form
         }
     }
 
-    private static void WriteConfig(AppSettings s)
+    internal static void WriteConfig(AppSettings s)
     {
         var providerSpec = s.Provider == "chatgpt" ? "chatgpt:" : s.Provider + ":" + s.Model;
         var deciderSpec = s.Decider switch { "openai" => "openai:gpt-6-luna", "same" => providerSpec, _ => "local" };
@@ -187,6 +187,7 @@ internal sealed class SettingsDialog : Form
         sb.AppendLine($"decider = {Toml(deciderSpec)}");
         sb.AppendLine($"stt = {Toml(s.Stt)}");
         sb.AppendLine($"stt_language = {Toml(s.SttLanguage)}");
+        sb.AppendLine($"max_seconds = {Math.Clamp(s.Seconds, 15, 3600)}.0");
         sb.AppendLine("risk_check = \"mutating\"");
         sb.AppendLine("confirmations = true");
         if (s.Provider is "ollama" or "lmstudio" or "vllm" or "openai-compatible")
