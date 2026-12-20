@@ -182,16 +182,21 @@ internal sealed class SettingsDialog : Form
         if (stt.SelectedIndex < 0) return;
         var selected = SpeechProviders[stt.SelectedIndex];
         var previousDefault = lastSpeechProviderIndex >= 0 ? SpeechProviders[lastSpeechProviderIndex].DefaultModel : "";
+        var previousPrefix = lastSpeechProviderIndex >= 0 ? SpeechProviders[lastSpeechProviderIndex].Prefix : "";
         if (string.IsNullOrWhiteSpace(speechModel.Text) || speechModel.Text == previousDefault)
             speechModel.Text = selected.DefaultModel;
+        var previousUrl = previousPrefix == "whisper-local"
+            ? "http://127.0.0.1:8178/v1"
+            : "http://127.0.0.1:8000/v1";
+        var nextUrl = selected.Prefix == "whisper-local"
+            ? "http://127.0.0.1:8178/v1"
+            : "http://127.0.0.1:8000/v1";
+        if (string.IsNullOrWhiteSpace(speechBaseUrl.Text) || speechBaseUrl.Text == previousUrl)
+            speechBaseUrl.Text = nextUrl;
         lastSpeechProviderIndex = stt.SelectedIndex;
         var local = selected.Prefix is "whisper-local" or "openai-compatible";
         speechBaseUrl.Enabled = local;
         speechModel.Enabled = selected.Prefix != "off";
-        if (string.IsNullOrWhiteSpace(speechBaseUrl.Text))
-            speechBaseUrl.Text = selected.Prefix == "whisper-local"
-                ? "http://127.0.0.1:8178/v1"
-                : "http://127.0.0.1:8000/v1";
     }
 
     private void SaveSettings()
