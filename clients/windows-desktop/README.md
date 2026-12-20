@@ -12,7 +12,7 @@ A native Windows companion for the Freefall agent. It reuses the repository's Ru
 - Provider settings for OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Vercel AI Gateway, Ollama (including optional authenticated gateways), LM Studio, vLLM, OpenAI-compatible servers and ChatGPT/Codex CLI.
 - API keys stored in Windows Credential Manager, not in JSON preferences or TOML files.
 - Voice recording with NAudio and transcription through Freefall's speech backends: OpenAI, Gemini, DeepSeek ASR, a local Whisper server, or an OpenAI-compatible speech endpoint. Speech model and endpoint can be configured separately from the planner.
-- Startup diagnostics and executable self-tests: the app runs the Windows client help probe and imports the bundled Python brain plus its Windows dependencies before reporting Ready. A fatal startup error is shown in a dialog and written to `%LOCALAPPDATA%\Freefall\Logs\desktop.log`.
+- First-run offline demo (`fake:demo`) with no API key or network dependency. It is deliberately limited to Dry run and clearly discloses that its scripted actions are examples, not a live AI model.\n- Startup diagnostics and executable self-tests: the app runs the Windows client help probe and imports the bundled Python brain plus its Windows dependencies before reporting Ready. A fatal startup error is shown in a dialog and written to `%LOCALAPPDATA%\Freefall\Logs\desktop.log`.
 - NVIDIA detection through `nvidia-smi`. GPU acceleration is provided by the chosen local model runtime, not by the desktop shell.
 
 ## Requirements and optional runtimes
