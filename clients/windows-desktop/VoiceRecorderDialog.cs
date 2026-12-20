@@ -9,7 +9,6 @@ internal sealed class VoiceRecorderDialog : Form
     private readonly MemoryStream audio = new();
     private WaveInEvent? input;
     private WaveFileWriter? writer;
-    private TaskCompletionSource<byte[]>? finished;
     private bool recording;
     private TaskCompletionSource<bool>? stopped;
 
