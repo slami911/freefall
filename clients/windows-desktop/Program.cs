@@ -214,7 +214,7 @@ internal sealed class MainForm : Form
             output.Width = outputPanel.Width - 36;
             output.Height = outputPanel.Height - 58;
             gpuStatus.Left = Math.Max(640, header.Width - gpuStatus.Width - 4);
-            settingsButton.Left = footer.Width - 460;
+            this.settingsButton.Left = footer.Width - 460;
             talkButton.Left = footer.Width - 350;
             stopButton.Left = footer.Width - 240;
             runButton.Left = footer.Width - 140;
