@@ -28,7 +28,7 @@ internal sealed class SettingsDialog : Form
         ("Vercel AI Gateway", "vercel", "google/gemini-3.1-flash-lite", "AI_GATEWAY_API_KEY", "https://ai-gateway.vercel.sh/v1"),
         ("Ollama (local)", "ollama", "qwen3-vl:2b", "OLLAMA_API_KEY", "http://127.0.0.1:11434/v1"),
         ("LM Studio (local)", "lmstudio", "local-model", "", "http://127.0.0.1:1234/v1"),
-        ("vLLM (local)", "vllm", "local-model", "", "http://127.0.0.1:8000/v1"),
+        ("vLLM (WSL2 / remote)", "vllm", "local-model", "", "http://127.0.0.1:8000/v1"),
         ("OpenAI compatible", "openai-compatible", "local-model", "OPENAI_COMPATIBLE_API_KEY", "http://127.0.0.1:8000/v1"),
         ("ChatGPT plan (Codex CLI)", "chatgpt", "", "", "")
     ];
@@ -174,8 +174,10 @@ internal sealed class SettingsDialog : Form
         baseUrl.Enabled = CurrentProvider.Prefix is "ollama" or "lmstudio" or "vllm" or "openai-compatible";
         key.Enabled = CurrentProvider.Env.Length > 0;
         keepKey.Enabled = CurrentProvider.Env.Length > 0 || (stt.SelectedIndex >= 0 && SpeechProviders[stt.SelectedIndex].Env.Length > 0);
-        keyState.Text = CurrentProvider.Env.Length == 0 ? "This provider does not use a cloud API key." :
-            (WindowsCredentialStore.Read(CurrentProvider.Env) is null ? "No key saved for this provider." : "A key is already saved securely for this provider.");
+        keyState.Text = CurrentProvider.Prefix == "chatgpt"
+            ? "Requires the Codex CLI to be installed and signed in on this Windows account."
+            : CurrentProvider.Env.Length == 0 ? "This provider does not use a cloud API key."
+            : (WindowsCredentialStore.Read(CurrentProvider.Env) is null ? "No key saved for this provider." : "A key is already saved securely for this provider.");
     }
 
     private void SpeechProviderChanged()
