@@ -42,6 +42,9 @@ jobs:
           rustup default "$RUST_TOOLCHAIN"
         env:
           RUST_TOOLCHAIN: "1.98.1"
+      - name: Validate desktop speech helper syntax
+        shell: pwsh
+        run: python -m py_compile clients/windows-desktop/transcribe.py
       - name: Build full Freefall MSI
         shell: pwsh
         run: clients/windows/packaging/build-msi.ps1 -HostPython python
