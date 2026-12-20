@@ -154,12 +154,13 @@ internal sealed class MainForm : Form
         Program.WriteTrace("Building main window controls.");
         BuildInterface();
         Program.WriteTrace("Checking bundled runtime.");
-        _ = CheckRuntimeAsync();
+        // Defer asynchronous UI diagnostics until WinForms has installed its UI synchronization context.
         Program.WriteTrace("Starting NVIDIA detection.");
         RefreshGpuStatus();
         Program.WriteTrace("MainForm initialization complete.");
         Shown += (_, _) =>
         {
+            _ = CheckRuntimeAsync();
             if (!firstRun || Program.SmokeTest) return;
             SaveSettings();
             BeginInvoke(new Action(() =>
