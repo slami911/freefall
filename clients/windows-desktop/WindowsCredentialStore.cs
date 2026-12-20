@@ -40,10 +40,11 @@ internal static class WindowsCredentialStore
     {
         if (string.IsNullOrWhiteSpace(secret)) { Delete(account); return; }
         var bytes = Encoding.Unicode.GetBytes(secret);
-        var buffer = Marshal.AllocHGlobal(bytes.Length);
+        var buffer = Marshal.AllocHGlobal(bytes.Length + sizeof(char));
         try
         {
             Marshal.Copy(bytes, 0, buffer, bytes.Length);
+            Marshal.WriteInt16(buffer, bytes.Length, 0);
             var credential = new NativeCredential
             {
                 Flags = 0, Type = Generic, TargetName = Target(account), Comment = "Freefall provider credential",
