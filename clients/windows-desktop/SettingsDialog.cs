@@ -25,7 +25,7 @@ internal sealed class SettingsDialog : Form
         ("Anthropic", "anthropic", "claude-haiku-5-5", "ANTHROPIC_API_KEY", "https://api.anthropic.com/v1"),
         ("Google Gemini", "gemini", "gemini-3.1-flash-lite", "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta"),
         ("DeepSeek", "deepseek", "deepseek-flash", "DEEPSEEK_API_KEY", "https://api.deepseek.com"),
-        ("Ollama (local)", "ollama", "qwen3-vl:8b", "", "http://127.0.0.1:11434/v1"),
+        ("Ollama (local)", "ollama", "qwen3-vl:2b", "", "http://127.0.0.1:11434/v1"),
         ("LM Studio (local)", "lmstudio", "local-model", "", "http://127.0.0.1:1234/v1"),
         ("vLLM (local)", "vllm", "local-model", "", "http://127.0.0.1:8000/v1"),
         ("OpenAI compatible", "openai-compatible", "local-model", "OPENAI_COMPATIBLE_API_KEY", "http://127.0.0.1:8000/v1"),
