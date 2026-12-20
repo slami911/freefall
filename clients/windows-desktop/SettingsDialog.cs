@@ -138,7 +138,7 @@ internal sealed class SettingsDialog : Form
     {
         if (provider.SelectedIndex < 0) return;
         if (updateModel && string.IsNullOrWhiteSpace(model.Text)) model.Text = CurrentProvider.DefaultModel;
-        if (string.IsNullOrWhiteSpace(baseUrl.Text)) baseUrl.Text = CurrentProvider.Url;
+        if (updateModel || string.IsNullOrWhiteSpace(baseUrl.Text)) baseUrl.Text = CurrentProvider.Url;
         key.Enabled = CurrentProvider.Env.Length > 0;
         keepKey.Enabled = CurrentProvider.Env.Length > 0;
         keyState.Text = CurrentProvider.Env.Length == 0 ? "This provider does not use a cloud API key." :
