@@ -175,6 +175,34 @@ try {
   }
 }
 
+# Run a real offline task through the installed Rust client and bundled Python
+# brain. This exercises capture, local WebSocket startup, the model adapter and
+# the safety-gated dry-run path without sending data to a cloud service.
+$Client = Join-Path $InstallDir "bin\freefall-windows.exe"
+$OldProvider = $env:FREEFALL_PROVIDER
+$OldDecider = $env:FREEFALL_DECIDER
+$OldStt = $env:FREEFALL_STT
+try {
+  $env:FREEFALL_PROVIDER = "fake:demo"
+  $env:FREEFALL_DECIDER = "local"
+  $env:FREEFALL_STT = "off"
+  $Listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+  $Listener.Start()
+  $BrainPort = $Listener.LocalEndpoint.Port
+  $Listener.Stop()
+  $BrainUrl = "ws://127.0.0.1:$BrainPort/v1/session"
+  $ClientOutput = & $Client --brain $BrainUrl --yes --text "offline Windows installer smoke test" --mode dry-run --seconds 60 2>&1 | Out-String
+  $ClientExit = $LASTEXITCODE
+  Write-Host $ClientOutput
+  if ($ClientExit -ne 0) { throw "the installed Freefall client/brain dry-run failed (exit code $ClientExit)" }
+  if ($ClientOutput -notmatch "(?i)dry run finished|dry-run|dry run") { throw "the installed client did not report a completed dry-run" }
+  Write-Host "Offline Rust client + Python brain end-to-end smoke test: PASS"
+} finally {
+  $env:FREEFALL_PROVIDER = $OldProvider
+  $env:FREEFALL_DECIDER = $OldDecider
+  $env:FREEFALL_STT = $OldStt
+}
+
 $Python = Join-Path $InstallDir "brain\python\python.exe"
 & $Python -I -B -c "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('installed brain imports')"
 if ($LASTEXITCODE -ne 0) { throw "the installed brain does not import" }
