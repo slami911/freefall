@@ -28,7 +28,7 @@ jobs:
       - name: Publish self-contained Windows x64 desktop app
         shell: pwsh
         run: |
-          dotnet publish clients/windows-desktop/Freefall.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          dotnet publish clients/windows-desktop/Freefall.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:IncludeNativeLibrariesForSelfExtract=true
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed" }
           $exe = "clients/windows-desktop/bin/Release/net8.0-windows/win-x64/publish/Freefall.Desktop.exe"
           if (-not (Test-Path $exe)) { throw "Published desktop executable missing" }
