@@ -76,6 +76,14 @@ internal sealed class MainForm : Form
         var header = new Panel { Dock = DockStyle.Fill, BackColor = Back };
         var title = new Label { Text = "freefall", Font = new Font("Segoe UI Semibold", 27, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(0, 0) };
         var subtitle = new Label { Text = "DESKTOP AGENT  •  WINDOWS", ForeColor = Muted, Font = new Font("Segoe UI", 9, FontStyle.Bold), AutoSize = true, Location = new Point(3, 45) };
+        var settingsButton = new Button { Text = "SET CLIENT", Size = new Size(105, 32), FlatStyle = FlatStyle.Flat, BackColor = Field, ForeColor = White, Anchor = AnchorStyles.Top | AnchorStyles.Right, Location = new Point(520, 16) };
+        settingsButton.FlatAppearance.BorderSize = 0;
+        settingsButton.Click += (_, _) =>
+        {
+            using var dialog = new OpenFileDialog { Title = "Select Freefall Windows client", Filter = "Freefall client|freefall-windows.exe|Executable files|*.exe" };
+            if (dialog.ShowDialog(this) == DialogResult.OK) { settings.ClientPath = dialog.FileName; SaveSettings(); AppendOutput("Client path saved: " + dialog.FileName + Environment.NewLine); }
+        };
+        header.Controls.Add(settingsButton);
         gpuStatus.Text = "Checking NVIDIA GPU…";
         gpuStatus.ForeColor = Muted;
         gpuStatus.AutoSize = true;
@@ -181,7 +189,7 @@ internal sealed class MainForm : Form
             taskBox.Width = taskPanel.Width - 36;
             output.Width = outputPanel.Width - 36;
             output.Height = outputPanel.Height - 58;
-            gpuStatus.Left = Math.Max(450, header.Width - gpuStatus.Width - 4);
+            gpuStatus.Left = Math.Max(640, header.Width - gpuStatus.Width - 4);
             stopButton.Left = footer.Width - 250;
             runButton.Left = footer.Width - 140;
         };
@@ -268,7 +276,7 @@ internal sealed class MainForm : Form
     private string? ResolveClient()
     {
         var candidates = new List<string>();
-        if (!string.IsNullOrWhiteSpace(clientPathBox.Text)) candidates.Add(clientPathBox.Text);
+        if (!string.IsNullOrWhiteSpace(settings.ClientPath)) candidates.Add(settings.ClientPath);
         candidates.Add(Path.Combine(AppContext.BaseDirectory, "bin", "freefall-windows.exe"));
         candidates.Add(Path.Combine(AppContext.BaseDirectory, "freefall-windows.exe"));
         var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
@@ -291,7 +299,6 @@ internal sealed class MainForm : Form
         settings.Mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", _ => "dry-run" };
         settings.PrivateApp = appBox.Text.Trim();
         settings.Seconds = (int)secondsBox.Value;
-        settings.ClientPath = clientPathBox.Text.Trim();
         try { Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!); File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true })); }
         catch { }
     }
