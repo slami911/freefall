@@ -7,7 +7,7 @@ internal sealed class SettingsDialog : Form
     private readonly ComboBox provider = new();
     private readonly TextBox model = new();
     private readonly TextBox key = new();
-    private readonly TextBox openAiKey = new();
+    private readonly TextBox speechKey = new();
     private readonly ComboBox decider = new();
     private readonly ComboBox stt = new();
     private readonly TextBox language = new();
@@ -32,14 +32,14 @@ internal sealed class SettingsDialog : Form
         ("ChatGPT plan (Codex CLI)", "chatgpt", "", "", "")
     ];
 
-    private static readonly (string Name, string Prefix, string DefaultModel)[] SpeechProviders =
+    private static readonly (string Name, string Prefix, string DefaultModel, string Env)[] SpeechProviders =
     [
-        ("OpenAI transcription (cloud)", "openai", "gpt-4o-mini-transcribe"),
-        ("Google Gemini transcription (cloud)", "gemini", "gemini-3.5-flash-lite"),
-        ("DeepSeek ASR (cloud)", "deepseek", "asr"),
-        ("Whisper server on this PC (local)", "whisper-local", "whisper-1"),
-        ("OpenAI-compatible speech server", "openai-compatible", "whisper-1"),
-        ("Off (text input only)", "off", "")
+        ("OpenAI transcription (cloud)", "openai", "gpt-4o-mini-transcribe", "OPENAI_API_KEY"),
+        ("Google Gemini transcription (cloud)", "gemini", "gemini-3.5-flash-lite", "GEMINI_API_KEY"),
+        ("DeepSeek ASR (cloud)", "deepseek", "asr", "DEEPSEEK_API_KEY"),
+        ("Whisper server on this PC (local)", "whisper-local", "whisper-1", ""),
+        ("OpenAI-compatible speech server", "openai-compatible", "whisper-1", "OPENAI_COMPATIBLE_API_KEY"),
+        ("Off (text input only)", "off", "", "")
     ];
     private int lastProviderIndex = -1;
     private int lastSpeechProviderIndex = -1;
@@ -111,9 +111,9 @@ internal sealed class SettingsDialog : Form
         AddLabel(fields, "Local server URL", 7);
         StyleText(baseUrl); fields.Controls.Add(baseUrl, 1, 7);
 
-        AddLabel(fields, "OpenAI voice key", 8);
-        openAiKey.UseSystemPasswordChar = true; StyleText(openAiKey); fields.Controls.Add(openAiKey, 1, 8);
-        openAiKey.PlaceholderText = "Optional: used for OpenAI speech-to-text / safety checks";
+        AddLabel(fields, "Speech API key", 8);
+        speechKey.UseSystemPasswordChar = true; StyleText(speechKey); fields.Controls.Add(speechKey, 1, 8);
+        speechKey.PlaceholderText = "Key for the selected speech provider (if required)";
 
         keepKey.Text = "Save/update entered keys in Windows Credential Manager (never in config files)";
         keepKey.Checked = true; keepKey.AutoSize = true; keepKey.ForeColor = Color.FromArgb(194, 204, 221);
@@ -197,6 +197,12 @@ internal sealed class SettingsDialog : Form
         var local = selected.Prefix is "whisper-local" or "openai-compatible";
         speechBaseUrl.Enabled = local;
         speechModel.Enabled = selected.Prefix != "off";
+        speechKey.Enabled = selected.Env.Length > 0;
+        speechKey.Text = "";
+        speechKey.PlaceholderText = selected.Env.Length == 0
+            ? "No API key required"
+            : WindowsCredentialStore.Read(selected.Env) is null ? "Enter speech API key" : "A key is already saved securely";
+        keepKey.Enabled = CurrentProvider.Env.Length > 0 || selected.Env.Length > 0;
     }
 
     private void SaveSettings()
@@ -225,7 +231,8 @@ internal sealed class SettingsDialog : Form
             if (keepKey.Checked)
             {
                 if (p.Env.Length > 0 && !string.IsNullOrWhiteSpace(key.Text)) WindowsCredentialStore.Save(p.Env, key.Text.Trim());
-                if (!string.IsNullOrWhiteSpace(openAiKey.Text)) WindowsCredentialStore.Save("OPENAI_API_KEY", openAiKey.Text.Trim());
+                if (speechProvider.Env.Length > 0 && !string.IsNullOrWhiteSpace(speechKey.Text))
+                    WindowsCredentialStore.Save(speechProvider.Env, speechKey.Text.Trim());
             }
             DialogResult = DialogResult.OK;
             Close();
