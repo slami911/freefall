@@ -32,6 +32,28 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed" }
           $exe = "clients/windows-desktop/bin/Release/net8.0-windows/win-x64/publish/Freefall.Desktop.exe"
           if (-not (Test-Path $exe)) { throw "Published desktop executable missing" }
+          $process = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru
+          try {
+            if (-not $process.WaitForInputIdle(15000)) {
+              $process.Refresh()
+              if ($process.HasExited) { throw "Desktop exited during startup (exit code $($process.ExitCode))" }
+            }
+            Start-Sleep -Seconds 2
+            $process.Refresh()
+            if ($process.HasExited) { throw "Desktop crashed after launch (exit code $($process.ExitCode))" }
+            if ($process.MainWindowHandle -eq [IntPtr]::Zero -or $process.MainWindowTitle -cne "Freefall") {
+              throw "Desktop did not create its Freefall main window (title: '$($process.MainWindowTitle)')"
+            }
+            $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
+            if ($null -eq $icon) { throw "Desktop executable has no embedded icon" }
+            $icon.Dispose()
+            Write-Host "Desktop launch and icon smoke test: PASS"
+          } finally {
+            if (-not $process.HasExited) {
+              [void]$process.CloseMainWindow()
+              if (-not $process.WaitForExit(5000)) { $process.Kill() }
+            }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Freefall-Desktop-Windows-x64
