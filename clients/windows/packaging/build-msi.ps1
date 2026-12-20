@@ -68,7 +68,7 @@ if (-not (Test-Path -LiteralPath $DesktopProject)) { throw "Windows desktop proj
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw ".NET 8 SDK is required to package Freefall Desktop." }
 $DesktopStage = Join-Path $Stage "desktop"
 New-Item -ItemType Directory -Force -Path $DesktopStage | Out-Null
-dotnet publish $DesktopProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $DesktopStage
+dotnet publish $DesktopProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:IncludeNativeLibrariesForSelfExtract=true -o $DesktopStage
 if ($LASTEXITCODE -ne 0) { throw "Freefall Desktop publish failed" }
 if (-not (Test-Path -LiteralPath (Join-Path $DesktopStage "Freefall.Desktop.exe"))) { throw "Freefall Desktop executable was not published" }
 
