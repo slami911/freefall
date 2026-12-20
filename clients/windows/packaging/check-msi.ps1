@@ -128,7 +128,16 @@ try {
   }
   Start-Sleep -Seconds 3
   $DesktopProcess.Refresh()
-  if ($DesktopProcess.HasExited) { throw "Freefall Desktop crashed after launch (exit code $($DesktopProcess.ExitCode))" }
+  if ($DesktopProcess.HasExited) {
+    $log = Join-Path $env:LOCALAPPDATA "Freefall\Logs\desktop.log"
+    if (Test-Path $log) {
+      Write-Host "Freefall startup diagnostics:"
+      Get-Content $log | ForEach-Object { Write-Host $_ }
+    } else {
+      Write-Host "No desktop startup log was created."
+    }
+    throw "Freefall Desktop crashed after launch (exit code $($DesktopProcess.ExitCode))"
+  }
   if ($DesktopProcess.MainWindowHandle -eq [IntPtr]::Zero) { throw "Freefall Desktop is running but did not create its main window" }
   if ($DesktopProcess.MainWindowTitle -cne "Freefall") {
     throw "Freefall Desktop did not reach its main window. Actual window title: '$($DesktopProcess.MainWindowTitle)'"
