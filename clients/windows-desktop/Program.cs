@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Net;
 using System.Net.Sockets;
 using System.Drawing.Drawing2D;
+using System.Text;
 using System.Text.Json;
 
 namespace Freefall.Desktop;
