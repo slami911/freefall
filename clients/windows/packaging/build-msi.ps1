@@ -33,7 +33,7 @@ param(
   [ValidatePattern('^[0-9a-fA-F]{64}$')] [string] $PythonSha256 = "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38",
   # A full Python of the same major.minor that runs pip (CI: actions/setup-python).
   [string] $HostPython = "python",
-  [string] $Version = "0.2.0",
+  [string] $Version = "0.3.1",
   [string] $WixVersion = "5.0.2"
 )
 
@@ -51,16 +51,34 @@ New-Item -ItemType Directory -Force -Path (Join-Path $Stage "bin"), (Join-Path $
 Write-Host "1/4 client (release)"
 # No build-machine paths in the binary: panic locations name the checkout
 # and the cargo registry (which holds the user name); map both to neutral names.
+# The C runtime is linked in (crt-static): a clean Windows has no Visual C++
+# runtime, and the v0.2.0 client, which needed VCRUNTIME140.dll, could not
+# start there. The CI runners have it installed, so only the import check
+# below catches that.
 $CargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME ".cargo" }
 $PreviousRustFlags = $env:RUSTFLAGS
 try {
-  $env:RUSTFLAGS = "--remap-path-prefix=$Root=freefall --remap-path-prefix=$CargoHome=cargo"
+  $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$Root=freefall --remap-path-prefix=$CargoHome=cargo"
   cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p freefall-windows --bin freefall-windows
   if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally {
   $env:RUSTFLAGS = $PreviousRustFlags
 }
 Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\freefall-windows.exe") -Destination (Join-Path $Stage "bin")
+& $HostPython -I (Join-Path $Root "scripts\ci\check_msi.py") imports (Join-Path $Stage "bin\freefall-windows.exe")
+if ($LASTEXITCODE -ne 0) { throw "the client needs a Visual C++ runtime DLL (see above)" }
+
+Write-Host "1b/4 native Windows desktop application"
+$DesktopProject = Join-Path $Root "clients\windows-desktop\Freefall.Desktop.csproj"
+if (-not (Test-Path -LiteralPath $DesktopProject)) { throw "Windows desktop project is missing: $DesktopProject" }
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw ".NET 8 SDK is required to package Freefall Desktop." }
+$DesktopStage = Join-Path $Stage "desktop"
+New-Item -ItemType Directory -Force -Path $DesktopStage | Out-Null
+dotnet publish $DesktopProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:IncludeNativeLibrariesForSelfExtract=true -o $DesktopStage
+if ($LASTEXITCODE -ne 0) { throw "Freefall Desktop publish failed" }
+if (-not (Test-Path -LiteralPath (Join-Path $DesktopStage "Freefall.Desktop.exe"))) { throw "Freefall Desktop executable was not published" }
+if (-not (Test-Path -LiteralPath (Join-Path $DesktopStage "transcribe.py"))) { throw "Freefall speech helper was not published" }
+Copy-Item -LiteralPath (Join-Path $Root "clients\windows-desktop\freefall.ico") -Destination (Join-Path $DesktopStage "freefall.ico")
 
 Write-Host "2/4 python.org embeddable Python $PythonVersion, checked and signed"
 $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-embed-amd64.zip"

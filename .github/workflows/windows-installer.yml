@@ -1,0 +1,65 @@
+name: Windows full installer
+
+on:
+  push:
+    branches: [windows-desktop]
+    paths:
+      - "clients/windows/**"
+      - "clients/windows-desktop/**"
+      - "scripts/brain-lock-windows.txt"
+      - "scripts/dmg_brain.py"
+      - ".github/workflows/windows-installer.yml"
+  pull_request:
+    paths:
+      - "clients/windows/**"
+      - "clients/windows-desktop/**"
+      - "scripts/brain-lock-windows.txt"
+      - "scripts/dmg_brain.py"
+      - ".github/workflows/windows-installer.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+        env:
+          RUST_TOOLCHAIN: "1.98.1"
+      - name: Validate desktop speech helper syntax
+        shell: pwsh
+        run: python -m py_compile clients/windows-desktop/transcribe.py
+      - name: Build full Freefall MSI
+        shell: pwsh
+        run: clients/windows/packaging/build-msi.ps1 -HostPython python
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Freefall-Windows-x64-MSI
+          path: clients/windows/packaging/out/Freefall-*-x64.msi
+          if-no-files-found: error
+      - name: Install, verify desktop shortcut and runtime, then uninstall
+        shell: pwsh
+        run: |
+          $msi = @(Get-ChildItem clients/windows/packaging/out -Filter "Freefall-*-x64.msi")
+          if ($msi.Count -ne 1) { throw "expected one MSI, found $($msi.Count)" }
+          clients/windows/packaging/check-msi.ps1 -Msi $msi[0].FullName
