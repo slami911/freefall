@@ -374,6 +374,15 @@ internal sealed class MainForm : Form
 
     private void ApplyCredentials(ProcessStartInfo start)
     {
+        var providerSpec = settings.Provider == "chatgpt" ? "chatgpt:" : settings.Provider + ":" + settings.Model;
+        var deciderSpec = settings.Decider switch { "openai" => "openai:gpt-6-luna", "same" => providerSpec, _ => "local" };
+        start.Environment["FREEFALL_PROVIDER"] = providerSpec;
+        start.Environment["FREEFALL_DECIDER"] = deciderSpec;
+        start.Environment["FREEFALL_STT"] = settings.Stt;
+        start.Environment["FREEFALL_STT_LANGUAGE"] = settings.SttLanguage;
+        start.Environment["FREEFALL_MAX_SECONDS"] = Math.Clamp(settings.Seconds, 15, 3600).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (settings.Provider is "ollama" or "lmstudio" or "vllm" or "openai-compatible")
+            start.Environment["FREEFALL_" + settings.Provider.ToUpperInvariant().Replace("-", "_") + "_BASE_URL"] = settings.BaseUrl;
         var env = settings.Provider switch
         {
             "openai" => "OPENAI_API_KEY",
@@ -505,7 +514,6 @@ internal sealed class MainForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
-            SettingsDialog.WriteConfig(settings);
         }
         catch (Exception ex) { AppendOutput("Could not save preferences: " + ex.Message + Environment.NewLine); }
     }
