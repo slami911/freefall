@@ -590,7 +590,7 @@ internal sealed class MainForm : Form
                 ? "Audio will be sent to your configured OpenAI-compatible speech endpoint (which may be local or remote)."
                 : $"Audio will be sent to the selected speech provider ({settings.Stt}) for transcription.";
         if (MessageBox.Show(this,
-            $"{destination}\r\nThe recognized text is then sent to your selected Freefall planner. Screen images are captured only after you start the task, according to its mode. Continue?",
+            $"{destination}\r\nThe recognized text is then sent to your selected Freefall planner. The WAV recording is temporarily stored on this PC during transcription and deleted afterwards; a sudden crash could leave the temporary file. Screen images are captured only after you start the task, according to its mode. Continue?",
             "Voice privacy notice", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
 
         var python = ResolvePython();
