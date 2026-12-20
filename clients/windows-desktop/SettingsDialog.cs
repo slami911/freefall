@@ -82,6 +82,9 @@ internal sealed class SettingsDialog : Form
 
         AddLabel(fields, "Model", 1);
         StyleText(model); fields.Controls.Add(model, 1, 1);
+        model.PlaceholderText = "Vision-capable model with tool calling";
+        var modelTip = new ToolTip();
+        modelTip.SetToolTip(model, "Freefall sends screen images and uses tool/function calls. Choose a vision-capable model that supports tool calling; a text-only model cannot operate the desktop.");
 
         AddLabel(fields, "API key", 2);
         key.UseSystemPasswordChar = true; StyleText(key); fields.Controls.Add(key, 1, 2);
