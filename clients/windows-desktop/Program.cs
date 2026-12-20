@@ -384,6 +384,11 @@ internal sealed class MainForm : Form
         var task = taskBox.Text.Trim();
         if (task.Length == 0) { MessageBox.Show(this, "Enter a task first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         var mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", 3 => "drive", _ => "dry-run" };
+        if (mode == "background" && string.IsNullOrWhiteSpace(appBox.Text))
+        {
+            MessageBox.Show(this, "Background mode requires a target app name, for example: notepad.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         if (!ConfirmTaskConsent(mode)) return;
         if (mode == "drive")
         {
@@ -396,12 +401,6 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, "Could not find freefall-windows.exe. Install the complete Freefall Windows package first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (mode == "background" && string.IsNullOrWhiteSpace(appBox.Text))
-        {
-            MessageBox.Show(this, "Background mode requires a target app name, for example: notepad.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         SaveSettings();
         output.Clear();
         AppendOutput("Starting Freefall…\r\n");
