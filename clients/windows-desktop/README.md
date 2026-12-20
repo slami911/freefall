@@ -27,7 +27,7 @@ A native Windows companion for the Freefall agent. It reuses the repository's Ru
 
 ## Build
 
-Requires the .NET 8 SDK:
+Requires the .NET 10 SDK:
 
 ```powershell
 cd clients\windows-desktop
