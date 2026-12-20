@@ -8,10 +8,12 @@
     <AssemblyName>Freefall.Desktop</AssemblyName>
     <RootNamespace>Freefall.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>freefall.ico</ApplicationIcon>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <Content Include="freefall.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
