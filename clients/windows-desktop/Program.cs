@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Drawing.Drawing2D;
 using System.Text.Json;
 
@@ -45,6 +46,16 @@ internal sealed class MainForm : Form
     private readonly Button stopButton = new();
     private readonly Button settingsButton = new();
     private readonly Button talkButton = new();
+    private readonly NotifyIcon trayIcon = new();
+    private const int HotkeyId = 0xF101;
+    private const int WmHotkey = 0x0312;
+    private const uint ModControl = 0x0002;
+    private const uint ModShift = 0x0004;
+    private const uint ModNoRepeat = 0x4000;
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint virtualKey);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
     private Process? activeProcess;
 
     private static readonly Color Back = Color.FromArgb(14, 17, 24);
@@ -67,9 +78,45 @@ internal sealed class MainForm : Form
         DoubleBuffered = true;
 
         LoadSettings();
+        BuildTray();
         BuildInterface();
         RefreshGpuStatus();
-        FormClosing += (_, _) => { SaveSettings(); StopProcess(); };
+        FormClosing += (_, _) => { SaveSettings(); StopProcess(); trayIcon.Visible = false; trayIcon.Dispose(); };
+        Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) Hide(); };
+    }
+
+    private void BuildTray()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Open Freefall", null, (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); });
+        menu.Items.Add("Talk (Ctrl+Shift+Space)", null, async (_, _) => await RunVoiceAsync());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Exit", null, (_, _) => Close());
+        trayIcon.Icon = SystemIcons.Application;
+        trayIcon.Text = "Freefall Desktop";
+        trayIcon.ContextMenuStrip = menu;
+        trayIcon.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
+        trayIcon.Visible = true;
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (!RegisterHotKey(Handle, HotkeyId, ModControl | ModShift | ModNoRepeat, 0x20))
+            status.Text = "Global talk shortcut unavailable (Ctrl+Shift+Space is in use)";
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        UnregisterHotKey(Handle, HotkeyId);
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WmHotkey && m.WParam.ToInt32() == HotkeyId)
+            BeginInvoke(new Action(async () => await RunVoiceAsync()));
+        base.WndProc(ref m);
     }
 
     private void BuildInterface()
