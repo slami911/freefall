@@ -18,6 +18,7 @@ internal sealed class AppSettings
     public string Decider { get; set; } = "local";
     public string Stt { get; set; } = "openai:gpt-4o-mini-transcribe";
     public string SttLanguage { get; set; } = "";
+    public string SttBaseUrl { get; set; } = "http://127.0.0.1:8178/v1";
     public string BaseUrl { get; set; } = "";
 }
 
@@ -473,6 +474,11 @@ internal sealed class MainForm : Form
         start.Environment["FREEFALL_DECIDER"] = deciderSpec;
         start.Environment["FREEFALL_STT"] = settings.Stt;
         start.Environment["FREEFALL_STT_LANGUAGE"] = settings.SttLanguage;
+        var speechVendor = settings.Stt.Split(':', 2)[0];
+        if (speechVendor == "whisper-local")
+            start.Environment["FREEFALL_WHISPER_LOCAL_BASE_URL"] = settings.SttBaseUrl;
+        else if (speechVendor == "openai-compatible" && settings.Provider != "openai-compatible")
+            start.Environment["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] = settings.SttBaseUrl;
         start.Environment["FREEFALL_MAX_SECONDS"] = Math.Clamp(settings.Seconds, 15, 3600).ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (settings.Provider is "ollama" or "lmstudio" or "vllm" or "openai-compatible")
             start.Environment["FREEFALL_" + settings.Provider.ToUpperInvariant().Replace("-", "_") + "_BASE_URL"] = settings.BaseUrl;
@@ -503,24 +509,38 @@ internal sealed class MainForm : Form
 
     private async Task RunVoiceAsync()
     {
-        if (MessageBox.Show(this,
-            "Voice recording is transcribed by OpenAI over the internet. The recognized text is then sent to your selected Freefall planner, and screenshots may be shared according to the selected mode. Continue?",
-            "Voice privacy notice", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
-        var key = WindowsCredentialStore.Read("OPENAI_API_KEY");
-        if (string.IsNullOrWhiteSpace(key))
+        if (settings.Stt == "off")
         {
-            MessageBox.Show(this, "Voice input needs an OpenAI API key. Open Settings and save it in the OpenAI voice key field.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Speech recognition is disabled. Choose a speech provider in Settings.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Information);
             OpenSettings();
-            key = WindowsCredentialStore.Read("OPENAI_API_KEY");
-            if (string.IsNullOrWhiteSpace(key)) return;
+            return;
         }
+
+        var speechVendor = settings.Stt.Split(':', 2)[0];
+        var localAudio = speechVendor == "whisper-local" || speechVendor is "parakeet" or "canary" or "whisper";
+        var destination = localAudio
+            ? "Audio will stay on this PC and be sent only to your configured local speech server."
+            : $"Audio will be sent to the selected speech provider ({settings.Stt}) for transcription.";
+        if (MessageBox.Show(this,
+            $"{destination}\r\nThe recognized text is then sent to your selected Freefall planner. Screen images are captured only after you start the task, according to its mode. Continue?",
+            "Voice privacy notice", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+
+        var python = ResolvePython();
+        var helper = Path.Combine(AppContext.BaseDirectory, "transcribe.py");
+        if (python is null || !File.Exists(helper))
+        {
+            MessageBox.Show(this, "The bundled speech runtime is incomplete. Reinstall the latest Freefall Windows package.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
         using var recorder = new VoiceRecorderDialog();
         if (recorder.ShowDialog(this) != DialogResult.OK) return;
         try
         {
             status.Text = "Transcribing voice…";
             SetBusy(true);
-            var transcript = await VoiceTranscriber.TranscribeAsync(recorder.WavData, key, settings.SttLanguage);
+            var transcript = await VoiceTranscriber.TranscribeAsync(
+                python, helper, recorder.WavData, settings.Stt, settings.SttLanguage, ApplyCredentials);
             taskBox.Text = transcript;
             AppendOutput("Recognized: " + transcript + Environment.NewLine);
             SetBusy(false);
@@ -529,6 +549,7 @@ internal sealed class MainForm : Form
         catch (Exception ex)
         {
             SetBusy(false);
+            AppendOutput("Voice transcription error: " + ex.Message + Environment.NewLine);
             MessageBox.Show(this, ex.Message, "Freefall voice input", MessageBoxButtons.OK, MessageBoxIcon.Error);
             status.Text = "Voice input failed";
         }
