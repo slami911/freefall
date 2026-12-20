@@ -217,9 +217,9 @@ internal sealed class MainForm : Form
         try
         {
             activeProcess = new Process { StartInfo = start, EnableRaisingEvents = true };
-            activeProcess.OutputDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(() => AppendOutput(e.Data + Environment.NewLine)); };
-            activeProcess.ErrorDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(() => AppendOutput("[!] " + e.Data + Environment.NewLine)); };
-            activeProcess.Exited += (_, _) => BeginInvoke(() =>
+            activeProcess.OutputDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(new Action(() => AppendOutput(e.Data + Environment.NewLine))); };
+            activeProcess.ErrorDataReceived += (_, e) => { if (e.Data is not null) BeginInvoke(new Action(() => AppendOutput("[!] " + e.Data + Environment.NewLine))); };
+            activeProcess.Exited += (_, _) => BeginInvoke(new Action(() =>
             {
                 var code = activeProcess?.ExitCode ?? -1;
                 AppendOutput($"\r\nProcess finished (exit code {code}).\r\n");
@@ -228,7 +228,7 @@ internal sealed class MainForm : Form
                 SetBusy(false);
                 activeProcess?.Dispose();
                 activeProcess = null;
-            });
+            }));
             activeProcess.Start();
             activeProcess.BeginOutputReadLine();
             activeProcess.BeginErrorReadLine();
