@@ -15,7 +15,7 @@ This is a native Windows desktop companion for the existing Freefall agent. It u
 - Live stdout/stderr, stop control, execution time limit and persistent desktop preferences.
 - NVIDIA GPU detection through `nvidia-smi`. Actual acceleration is performed by the selected model runtime (for example, Ollama or vLLM configured with CUDA); the desktop app does not install drivers or CUDA.
 
-Startup failures are written to `%LOCALAPPDATA%\\Freefall\\Logs\\desktop.log` and shown in a visible error dialog. The MSI validation launches the installed GUI and verifies that its main window is created, not just that the executable exists.\n\n## Build the desktop app
+On first launch, Freefall opens setup so you can select a provider, model, API key and speech backend. Startup failures are written to `%LOCALAPPDATA%\\Freefall\\Logs\\desktop.log` and shown in a visible error dialog. The MSI validation launches the installed GUI and verifies that its main window is created, not just that the executable exists.\n\n## Build the desktop app
 
 Requires Windows 10/11 and .NET 8 SDK:
 
