@@ -397,6 +397,9 @@ internal sealed class MainForm : Form
         var start = new ProcessStartInfo(client) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         start.ArgumentList.Add("--brain");
         start.ArgumentList.Add($"ws://127.0.0.1:{FindFreePort()}/v1/session");
+        // The desktop has already obtained explicit consent in ConfirmTaskConsent.
+        // Pass --yes so the headless Rust client does not wait for terminal input.
+        start.ArgumentList.Add("--yes");
         start.ArgumentList.Add("--text"); start.ArgumentList.Add(task);
         start.ArgumentList.Add("--mode"); start.ArgumentList.Add(mode);
         start.ArgumentList.Add("--seconds"); start.ArgumentList.Add(((int)secondsBox.Value).ToString());
