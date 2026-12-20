@@ -147,7 +147,7 @@ try {
     }
     if (Test-Path -LiteralPath $DesktopLog) {
       $LogText = Get-Content -LiteralPath $DesktopLog -Raw
-      if ($LogText -match "Runtime self-test completed successfully\\.") { $RuntimePassed = $true; break }
+      if ($LogText -match "Runtime self-test completed successfully\.") { $RuntimePassed = $true; break }
       if ($LogText -match "self-test failed") {
         Get-Content -LiteralPath $DesktopLog | ForEach-Object { Write-Host $_ }
         throw "Freefall Desktop runtime self-test failed"
