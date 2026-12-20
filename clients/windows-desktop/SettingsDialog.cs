@@ -55,7 +55,7 @@ internal sealed class SettingsDialog : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
         Controls.Add(root);
-        var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 9, AutoScroll = true };
+        var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 10, AutoScroll = true };
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         for (var i = 0; i < 10; i++) fields.RowStyles.Add(new RowStyle(SizeType.Absolute, i == 9 ? 58 : 52));
@@ -96,7 +96,7 @@ internal sealed class SettingsDialog : Form
         openAiKey.PlaceholderText = "Optional: used for OpenAI speech-to-text / safety checks";
 
         keepKey.Text = "Save/update entered keys in Windows Credential Manager (never in config files)";
-        keepKey.AutoSize = true; keepKey.ForeColor = Color.FromArgb(194, 204, 221);
+        keepKey.Checked = true; keepKey.AutoSize = true; keepKey.ForeColor = Color.FromArgb(194, 204, 221);
         fields.Controls.Add(keepKey, 1, 9);
 
         var footer = new Panel { Dock = DockStyle.Fill };
