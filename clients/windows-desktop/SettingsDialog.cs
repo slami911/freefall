@@ -13,6 +13,7 @@ internal sealed class SettingsDialog : Form
     private readonly TextBox language = new();
     private readonly TextBox baseUrl = new();
     private readonly TextBox speechBaseUrl = new();
+    private readonly TextBox speechModel = new();
     private readonly CheckBox keepKey = new();
     private readonly Label keyState = new();
     private readonly Button save = new();
@@ -31,16 +32,17 @@ internal sealed class SettingsDialog : Form
         ("ChatGPT plan (Codex CLI)", "chatgpt", "", "", "")
     ];
 
-    private static readonly (string Name, string Spec)[] SpeechProviders =
+    private static readonly (string Name, string Prefix, string DefaultModel)[] SpeechProviders =
     [
-        ("OpenAI transcription (cloud)", "openai:gpt-4o-mini-transcribe"),
-        ("Google Gemini transcription (cloud)", "gemini:gemini-3.5-flash-lite"),
-        ("DeepSeek ASR (cloud)", "deepseek:asr"),
-        ("Whisper server on this PC (local)", "whisper-local:whisper-1"),
-        ("OpenAI-compatible local speech server", "openai-compatible:whisper-1"),
-        ("Off (text input only)", "off")
+        ("OpenAI transcription (cloud)", "openai", "gpt-4o-mini-transcribe"),
+        ("Google Gemini transcription (cloud)", "gemini", "gemini-3.5-flash-lite"),
+        ("DeepSeek ASR (cloud)", "deepseek", "asr"),
+        ("Whisper server on this PC (local)", "whisper-local", "whisper-1"),
+        ("OpenAI-compatible speech server", "openai-compatible", "whisper-1"),
+        ("Off (text input only)", "off", "")
     ];
     private int lastProviderIndex = -1;
+    private int lastSpeechProviderIndex = -1;
 
     public SettingsDialog(AppSettings current)
     {
@@ -65,10 +67,10 @@ internal sealed class SettingsDialog : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
         Controls.Add(root);
-        var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 11, AutoScroll = true };
+        var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 12, AutoScroll = true };
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 11; i++) fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        for (var i = 0; i < 12; i++) fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         root.Controls.Add(fields, 0, 0);
 
         AddLabel(fields, "AI provider", 0);
@@ -99,6 +101,9 @@ internal sealed class SettingsDialog : Form
         AddLabel(fields, "Speech server URL", 10);
         StyleText(speechBaseUrl); fields.Controls.Add(speechBaseUrl, 1, 10);
         speechBaseUrl.PlaceholderText = "http://127.0.0.1:8178/v1";
+
+        AddLabel(fields, "Speech model", 11);
+        StyleText(speechModel); fields.Controls.Add(speechModel, 1, 11);
 
         AddLabel(fields, "Speech language", 6);
         StyleText(language); language.PlaceholderText = "auto, en, fr, ar, es…"; fields.Controls.Add(language, 1, 6);
@@ -137,8 +142,10 @@ internal sealed class SettingsDialog : Form
         provider.SelectedIndex = idx < 0 ? 0 : idx;
         model.Text = settings.Model;
         decider.SelectedIndex = settings.Decider switch { "openai" => 1, "same" => 2, _ => 0 };
-        var sttIndex = Array.FindIndex(SpeechProviders, p => p.Spec == settings.Stt);
+        var sttParts = settings.Stt.Split(':', 2);
+        var sttIndex = Array.FindIndex(SpeechProviders, p => p.Prefix == sttParts[0]);
         stt.SelectedIndex = sttIndex < 0 ? 0 : sttIndex;
+        speechModel.Text = sttParts.Length > 1 ? sttParts[1] : SpeechProviders[Math.Max(0, stt.SelectedIndex)].DefaultModel;
         language.Text = settings.SttLanguage;
         baseUrl.Text = settings.BaseUrl;
         speechBaseUrl.Text = settings.SttBaseUrl;
@@ -173,12 +180,16 @@ internal sealed class SettingsDialog : Form
     private void SpeechProviderChanged()
     {
         if (stt.SelectedIndex < 0) return;
-        var spec = SpeechProviders[stt.SelectedIndex].Spec;
-        var local = spec.StartsWith("whisper-local:", StringComparison.Ordinal)
-            || spec.StartsWith("openai-compatible:", StringComparison.Ordinal);
+        var selected = SpeechProviders[stt.SelectedIndex];
+        var previousDefault = lastSpeechProviderIndex >= 0 ? SpeechProviders[lastSpeechProviderIndex].DefaultModel : "";
+        if (string.IsNullOrWhiteSpace(speechModel.Text) || speechModel.Text == previousDefault)
+            speechModel.Text = selected.DefaultModel;
+        lastSpeechProviderIndex = stt.SelectedIndex;
+        var local = selected.Prefix is "whisper-local" or "openai-compatible";
         speechBaseUrl.Enabled = local;
+        speechModel.Enabled = selected.Prefix != "off";
         if (string.IsNullOrWhiteSpace(speechBaseUrl.Text))
-            speechBaseUrl.Text = spec.StartsWith("whisper-local:", StringComparison.Ordinal)
+            speechBaseUrl.Text = selected.Prefix == "whisper-local"
                 ? "http://127.0.0.1:8178/v1"
                 : "http://127.0.0.1:8000/v1";
     }
@@ -196,7 +207,13 @@ internal sealed class SettingsDialog : Form
             settings.Provider = p.Prefix;
             settings.Model = model.Text.Trim();
             settings.Decider = decider.SelectedIndex switch { 1 => "openai", 2 => "same", _ => "local" };
-            settings.Stt = SpeechProviders[Math.Max(0, stt.SelectedIndex)].Spec;
+            var speechProvider = SpeechProviders[Math.Max(0, stt.SelectedIndex)];
+            if (speechProvider.Prefix != "off" && string.IsNullOrWhiteSpace(speechModel.Text))
+            {
+                MessageBox.Show(this, "Enter a speech model name.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            settings.Stt = speechProvider.Prefix == "off" ? "off" : speechProvider.Prefix + ":" + speechModel.Text.Trim();
             settings.SttLanguage = language.Text.Trim();
             settings.BaseUrl = baseUrl.Text.Trim();
             settings.SttBaseUrl = speechBaseUrl.Text.Trim();
