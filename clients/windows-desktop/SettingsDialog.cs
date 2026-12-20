@@ -172,7 +172,7 @@ internal sealed class SettingsDialog : Form
         lastProviderIndex = provider.SelectedIndex;
         baseUrl.Enabled = CurrentProvider.Prefix is "ollama" or "lmstudio" or "vllm" or "openai-compatible";
         key.Enabled = CurrentProvider.Env.Length > 0;
-        keepKey.Enabled = CurrentProvider.Env.Length > 0;
+        keepKey.Enabled = CurrentProvider.Env.Length > 0 || (stt.SelectedIndex >= 0 && SpeechProviders[stt.SelectedIndex].Env.Length > 0);
         keyState.Text = CurrentProvider.Env.Length == 0 ? "This provider does not use a cloud API key." :
             (WindowsCredentialStore.Read(CurrentProvider.Env) is null ? "No key saved for this provider." : "A key is already saved securely for this provider.");
     }
