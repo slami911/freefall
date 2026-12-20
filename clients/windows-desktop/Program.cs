@@ -107,16 +107,6 @@ internal sealed class MainForm : Form
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint virtualKey);
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-    [StructLayout(LayoutKind.Sequential)]
-    private struct KeyboardInput { public ushort VirtualKey; public ushort ScanCode; public uint Flags; public uint Time; public IntPtr ExtraInfo; }
-    [StructLayout(LayoutKind.Explicit)]
-    private struct InputUnion { [FieldOffset(0)] public KeyboardInput Keyboard; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeInput { public uint Type; public InputUnion Data; }
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern uint SendInput(uint count, NativeInput[] inputs, int size);
-    private const uint InputKeyboard = 1;
-    private const uint KeyUp = 0x0002;
     private Process? activeProcess;
 
     private static readonly Color Back = Color.FromArgb(14, 17, 24);
@@ -443,20 +433,6 @@ internal sealed class MainForm : Form
         await Task.CompletedTask;
     }
 
-    private static void SendEscapeTwice()
-    {
-        static NativeInput Key(bool up) => new()
-        {
-            Type = InputKeyboard,
-            Data = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = 0x1B, Flags = up ? KeyUp : 0, ExtraInfo = IntPtr.Zero } }
-        };
-        var pair = new[] { Key(false), Key(true) };
-        var size = Marshal.SizeOf<NativeInput>();
-        SendInput(2, pair, size);
-        Thread.Sleep(140);
-        SendInput(2, pair, size);
-    }
-
     private void StopProcess()
     {
         var process = activeProcess;
@@ -464,13 +440,14 @@ internal sealed class MainForm : Form
         try
         {
             if (process.HasExited) return;
-            AppendOutput("Sending the agent's double-Esc safety stop…\r\n");
-            SendEscapeTwice();
-            if (!process.WaitForExit(3000))
-            {
-                AppendOutput("Graceful stop did not complete; forcing process shutdown.\r\n");
-                process.Kill(true);
-            }
+            // Do not synthesize Esc into whichever application happens to be
+            // foreground: that could dismiss a dialog in the user's app.
+            // The Stop button owns this process tree; the agent's global
+            // double-Esc hook remains available as the keyboard kill switch.
+            AppendOutput("Stopping the Freefall process tree…\r\n");
+            process.Kill(true);
+            if (!process.WaitForExit(5000))
+                AppendOutput("The agent process did not exit within five seconds.\r\n");
         }
         catch (Exception ex) { AppendOutput("Stop: " + ex.Message + Environment.NewLine); }
     }
