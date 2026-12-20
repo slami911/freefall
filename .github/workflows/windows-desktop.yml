@@ -28,13 +28,13 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
       - name: Publish self-contained Windows x64 desktop app
         shell: pwsh
         run: |
           dotnet publish clients/windows-desktop/Freefall.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:IncludeNativeLibrariesForSelfExtract=true
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed" }
-          $exe = "clients/windows-desktop/bin/Release/net8.0-windows/win-x64/publish/Freefall.Desktop.exe"
+          $exe = "clients/windows-desktop/bin/Release/net10.0-windows/win-x64/publish/Freefall.Desktop.exe"
           if (-not (Test-Path $exe)) { throw "Published desktop executable missing" }
           $process = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru
           try {
@@ -61,5 +61,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Freefall-Desktop-Windows-x64
-          path: clients/windows-desktop/bin/Release/net8.0-windows/win-x64/publish/
+          path: clients/windows-desktop/bin/Release/net10.0-windows/win-x64/publish/
           if-no-files-found: error
