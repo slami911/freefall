@@ -8,7 +8,7 @@ A native Windows companion for the Freefall agent. It reuses the repository's Ru
 - First-run setup for provider, model, credentials and speech backend.
 - Dry run, Guide, Background/private-app and Drive modes.
 - Explicit per-run consent before screen capture; the dialog explains which screen or app is shared, the selected provider, and whether real mouse/keyboard control is enabled.
-- Live task output, stop control, time limits and saved desktop preferences.
+- Live task output, stop control, time limits, saved desktop preferences and a text-only Test Model action that checks the selected provider without capturing the screen or microphone.
 - Provider settings for OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Vercel AI Gateway, Ollama (including optional authenticated gateways), LM Studio, vLLM, OpenAI-compatible servers and ChatGPT/Codex CLI.
 - API keys stored in Windows Credential Manager, not in JSON preferences or TOML files.
 - Voice recording with NAudio and transcription through Freefall's speech backends: OpenAI, Gemini, DeepSeek ASR, a local Whisper server, or an OpenAI-compatible speech endpoint. Speech model and endpoint can be configured separately from the planner.
