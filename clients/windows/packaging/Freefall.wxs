@@ -72,14 +72,15 @@
                   Target="[INSTALLFOLDER]desktop\Freefall.Desktop.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="FreefallDesktopIcon" />
-        <RegistryValue Root="HKLM" Key="Software\Freefall" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Freefall" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
 
     <Feature Id="Main" Title="Freefall" Level="1">
       <ComponentGroupRef Id="Staged" />
       <ComponentRef Id="PathEntry" />
-      <ComponentRef Id="StartMenuEntry" />\n      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="StartMenuEntry" />
+      <ComponentRef Id="DesktopShortcut" />
     </Feature>
 
     <!-- License, progress and a last page. The last page names the folder,
