@@ -450,12 +450,12 @@ internal sealed class MainForm : Form
                 activeProcess?.Dispose();
                 activeProcess = null;
             });
-            activeProcess.Start();
-            activeProcess.BeginOutputReadLine();
-            activeProcess.BeginErrorReadLine();
             SetBusy(true);
             status.Text = "Running…";
             status.ForeColor = Color.LightGreen;
+            activeProcess.Start();
+            activeProcess.BeginOutputReadLine();
+            activeProcess.BeginErrorReadLine();
         }
         catch (Exception ex)
         {
@@ -747,12 +747,12 @@ internal sealed class MainForm : Form
                 SetBusy(false);
                 activeProcess?.Dispose(); activeProcess = null;
             });
-            activeProcess.Start();
-            activeProcess.BeginOutputReadLine();
-            activeProcess.BeginErrorReadLine();
             SetBusy(true);
             status.Text = label + " running…";
             status.ForeColor = Color.LightGreen;
+            activeProcess.Start();
+            activeProcess.BeginOutputReadLine();
+            activeProcess.BeginErrorReadLine();
         }
         catch (Exception ex)
         {
