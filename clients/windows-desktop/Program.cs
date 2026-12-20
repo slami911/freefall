@@ -501,8 +501,13 @@ internal sealed class MainForm : Form
         settings.Mode = modeBox.SelectedIndex switch { 1 => "guide", 2 => "background", 3 => "drive", _ => "dry-run" };
         settings.PrivateApp = appBox.Text.Trim();
         settings.Seconds = (int)secondsBox.Value;
-        try { Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!); File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true })); }
-        catch { }
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
+            File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            SettingsDialog.WriteConfig(settings);
+        }
+        catch (Exception ex) { AppendOutput("Could not save preferences: " + ex.Message + Environment.NewLine); }
     }
 
     private void RefreshGpuStatus()
