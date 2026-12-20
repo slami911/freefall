@@ -7,7 +7,7 @@
   installs the MSI silently and checks:
   - Apps and features lists Freefall (an uninstall entry named Freefall, with
     its version and the uninstall command);
-  - the Start menu entry "Freefall" points at freefall.cmd in the install folder;
+  - the Start menu entry "Freefall" points at Freefall.exe in the install folder;
   - the installed files are there, and the installed brain imports, with the
     parts of pywin32 that mcp uses;
   - bin\ is on the machine PATH, and freefall-brain.cmd and freefall-windows.exe
