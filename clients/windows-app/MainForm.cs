@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing;
-using System.Text;
 
 namespace Freefall.Windows;
 
@@ -128,7 +127,7 @@ internal sealed class MainForm : Form
     private void Append(string line)
     {
         if (IsDisposed) return;
-        if (InvokeRequired) { BeginInvoke(() => Append(line)); return; }
+        if (InvokeRequired) { BeginInvoke(new Action(() => Append(line))); return; }
         output.AppendText(line);
     }
 
