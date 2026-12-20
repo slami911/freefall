@@ -96,6 +96,7 @@ internal sealed class MainForm : Form
     private readonly Button runButton = new();
     private readonly Button stopButton = new();
     private readonly Button settingsButton = new();
+    private readonly Button testButton = new();
     private readonly Button talkButton = new();
     private readonly NotifyIcon trayIcon = new();
     private const int HotkeyId = 0xF101;
@@ -296,6 +297,14 @@ internal sealed class MainForm : Form
         status.AutoSize = true;
         status.Location = new Point(2, 14);
         footer.Controls.Add(status);
+        testButton.Text = "TEST MODEL";
+        StyleButton(testButton, Field);
+        testButton.Size = new Size(105, 38);
+        testButton.Location = new Point(300, 4);
+        testButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        testButton.Click += async (_, _) => await TestProviderAsync();
+        footer.Controls.Add(testButton);
+
         settingsButton.Text = "SETTINGS";
         StyleButton(settingsButton, Field);
         settingsButton.Size = new Size(105, 38);
@@ -335,12 +344,32 @@ internal sealed class MainForm : Form
             output.Width = outputPanel.Width - 36;
             output.Height = outputPanel.Height - 58;
             gpuStatus.Left = Math.Max(640, header.Width - gpuStatus.Width - 4);
+            testButton.Left = footer.Width - 570;
             this.settingsButton.Left = footer.Width - 460;
             talkButton.Left = footer.Width - 350;
             stopButton.Left = footer.Width - 240;
             runButton.Left = footer.Width - 140;
         };
         root.PerformLayout();
+    }
+
+    private async Task TestProviderAsync()
+    {
+        var provider = settings.Provider switch
+        {
+            "ollama" => $"your local Ollama server ({settings.BaseUrl})",
+            "lmstudio" => $"your local LM Studio server ({settings.BaseUrl})",
+            "vllm" => $"your configured vLLM server ({settings.BaseUrl})",
+            "openai-compatible" => $"your configured OpenAI-compatible endpoint ({settings.BaseUrl})",
+            "chatgpt" => "your signed-in ChatGPT/Codex CLI",
+            _ => $"the {settings.Provider} cloud service"
+        };
+        if (MessageBox.Show(this,
+            $"Send a tiny text-only test request to {provider}? No screen or microphone audio is captured. The provider may charge a small amount for the request.",
+            "Test model connection", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+
+        var spec = settings.Provider == "chatgpt" ? "chatgpt:" : settings.Provider + ":" + settings.Model;
+        await RunPythonCliAsync(new[] { "doctor", "--ping", "--ping-spec", spec }, "Provider test");
     }
 
     private bool ConfirmTaskConsent(string mode)
@@ -462,7 +491,7 @@ internal sealed class MainForm : Form
         catch (InvalidOperationException) { }
     }
 
-    private void SetBusy(bool busy) { runButton.Enabled = !busy; talkButton.Enabled = !busy; settingsButton.Enabled = !busy; stopButton.Enabled = busy; }
+    private void SetBusy(bool busy) { runButton.Enabled = !busy; talkButton.Enabled = !busy; settingsButton.Enabled = !busy; testButton.Enabled = !busy; stopButton.Enabled = busy; }
     private void AppendOutput(string line) { if (!IsDisposed) { output.AppendText(line); output.SelectionStart = output.TextLength; output.ScrollToCaret(); } }
     private Panel Card() => new() { BackColor = Panel, Padding = new Padding(18), Margin = new Padding(0) };
     private Label LabelText(string value) => new() { Text = value, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) };
