@@ -104,7 +104,7 @@ internal sealed class MainForm : Form
             start.ArgumentList.Add("--mode"); start.ArgumentList.Add(mode.SelectedIndex switch { 1 => "guide", 2 => "background", _ => "dry-run" });
             if (mode.SelectedIndex == 2) { start.ArgumentList.Add("--private"); start.ArgumentList.Add(target.Text.Trim()); }
             active = new Process { StartInfo = start, EnableRaisingEvents = true };
-            active.Start();
+            if (!active.Start()) throw new InvalidOperationException("The Freefall client process did not start.");
             run.Enabled = false; stop.Enabled = true;
             Append("Freefall started. Press Esc twice in the active desktop session to stop it.\r\n");
             Task stdout = Pump(active.StandardOutput);
