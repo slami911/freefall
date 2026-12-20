@@ -411,7 +411,7 @@ internal sealed class MainForm : Form
         if (!ConfirmTaskConsent(mode)) return;
         if (mode == "drive")
         {
-            await RunPythonCliAsync(new[] { "run", "--live", "--yes-live", "--text", task }, "Live task");
+            await RunDriveCliAsync(task);
             return;
         }
         var client = ResolveClient();
@@ -613,6 +613,112 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, ex.Message, "Freefall voice input", MessageBoxButtons.OK, MessageBoxIcon.Error);
             status.Text = "Voice input failed";
         }
+    }
+
+    private async Task RunDriveCliAsync(string task)
+    {
+        var python = ResolvePython();
+        if (python is null)
+        {
+            MessageBox.Show(this, "The bundled Freefall Python runtime was not found. Install the complete Freefall Windows package first.", "Freefall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        var start = new ProcessStartInfo(python)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.ArgumentList.Add("-I");
+        start.ArgumentList.Add("-B");
+        start.ArgumentList.Add("-m");
+        start.ArgumentList.Add("freefall.cli");
+        foreach (var arg in new[] { "run", "--live", "--yes-live", "--text", task })
+            start.ArgumentList.Add(arg);
+        ApplyCredentials(start);
+
+        using var process = new Process { StartInfo = start };
+        try
+        {
+            output.Clear();
+            AppendOutput("Drive task starting… per-action confirmations will appear here.\r\n");
+            if (!process.Start()) throw new InvalidOperationException("Could not start the Freefall Drive process.");
+            activeProcess = process;
+            SetBusy(true);
+            status.Text = "Drive mode running…";
+            status.ForeColor = Color.LightGreen;
+
+            var outputTask = PumpDriveOutputAsync(process);
+            var errorTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            await outputTask;
+            var error = await errorTask;
+            if (!string.IsNullOrWhiteSpace(error))
+                AppendOutput("[!] " + error.Trim() + Environment.NewLine);
+            var code = process.ExitCode;
+            AppendOutput($"\r\nDrive task finished (exit code {code}).\r\n");
+            status.Text = code == 0 ? "Drive task finished" : "Drive task stopped or failed";
+            status.ForeColor = code == 0 ? Color.LightGreen : Color.Orange;
+        }
+        catch (Exception ex)
+        {
+            AppendOutput("Drive task failed: " + ex.Message + Environment.NewLine);
+            status.Text = "Drive task failed";
+            status.ForeColor = Color.Orange;
+        }
+        finally
+        {
+            if (ReferenceEquals(activeProcess, process)) activeProcess = null;
+            SetBusy(false);
+        }
+    }
+
+    private async Task PumpDriveOutputAsync(Process process)
+    {
+        const string promptEnd = "Run it? [y/N] ";
+        var buffer = new char[512];
+        var pending = new StringBuilder();
+        while (true)
+        {
+            var count = await process.StandardOutput.ReadAsync(buffer.AsMemory());
+            if (count == 0) break;
+            var chunk = new string(buffer, 0, count);
+            PostToUi(() => AppendOutput(chunk));
+            pending.Append(chunk);
+
+            while (true)
+            {
+                var text = pending.ToString();
+                var end = text.IndexOf(promptEnd, StringComparison.Ordinal);
+                if (end < 0) break;
+                var start = text.LastIndexOf("[confirm]", end, StringComparison.Ordinal);
+                if (start < 0) start = Math.Max(0, end - 400);
+                var prompt = text[start..(end + promptEnd.Length)];
+                var accepted = AskDriveConfirmation(prompt);
+                await process.StandardInput.WriteLineAsync(accepted ? "y" : "n");
+                await process.StandardInput.FlushAsync();
+                pending.Remove(0, end + promptEnd.Length);
+            }
+            if (pending.Length > 4096) pending.Remove(0, pending.Length - 1024);
+        }
+    }
+
+    private bool AskDriveConfirmation(string prompt)
+    {
+        if (IsDisposed || !IsHandleCreated) return false;
+        var detail = prompt.Replace("[confirm]", "", StringComparison.Ordinal)
+            .Replace("Run it? [y/N]", "", StringComparison.Ordinal).Trim();
+        try
+        {
+            return (bool)Invoke(new Func<bool>(() =>
+                MessageBox.Show(this,
+                    $"Freefall requests permission for this action:\r\n\r\n{detail}\r\n\r\nAllow this one action?",
+                    "Confirm high-risk action", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes));
+        }
+        catch (InvalidOperationException) { return false; }
     }
 
     private async Task RunPythonCliAsync(string[] arguments, string label)
