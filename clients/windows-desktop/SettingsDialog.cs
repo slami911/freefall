@@ -82,7 +82,7 @@ internal sealed class SettingsDialog : Form
 
         AddLabel(fields, "Speech recognition", 5);
         stt.DropDownStyle = ComboBoxStyle.DropDownList;
-        stt.Items.AddRange(["OpenAI transcription (cloud)", "DeepSeek ASR", "Parakeet v3 (local NVIDIA/CPU)", "Whisper local server", "Off"]);
+        stt.Items.AddRange(["OpenAI transcription (cloud)"]);
         StyleCombo(stt); fields.Controls.Add(stt, 1, 5);
 
         AddLabel(fields, "Speech language", 6);
@@ -122,7 +122,7 @@ internal sealed class SettingsDialog : Form
         provider.SelectedIndex = idx < 0 ? 0 : idx;
         model.Text = settings.Model;
         decider.SelectedIndex = settings.Decider switch { "openai" => 1, "same" => 2, _ => 0 };
-        stt.SelectedIndex = settings.Stt switch { "deepseek:asr" => 1, "parakeet:v3" => 2, "whisper-local" => 3, "off" => 4, _ => 0 };
+        stt.SelectedIndex = 0;
         language.Text = settings.SttLanguage;
         baseUrl.Text = settings.BaseUrl;
         var env = CurrentProvider.Env;
@@ -158,7 +158,7 @@ internal sealed class SettingsDialog : Form
             settings.Provider = p.Prefix;
             settings.Model = model.Text.Trim();
             settings.Decider = decider.SelectedIndex switch { 1 => "openai", 2 => "same", _ => "local" };
-            settings.Stt = stt.SelectedIndex switch { 1 => "deepseek:asr", 2 => "parakeet:v3", 3 => "whisper-local", 4 => "off", _ => "openai:gpt-4o-mini-transcribe" };
+            settings.Stt = "openai:gpt-4o-mini-transcribe";
             settings.SttLanguage = language.Text.Trim();
             settings.BaseUrl = baseUrl.Text.Trim();
             if (keepKey.Checked)
