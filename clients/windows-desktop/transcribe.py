@@ -1,4 +1,5 @@
 """Transcribe one recorded WAV through Freefall's configured STT backend."""
+
 from __future__ import annotations
 
 import argparse
