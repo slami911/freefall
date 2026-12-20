@@ -457,7 +457,6 @@ internal sealed class MainForm : Form
         if (IsDisposed || !IsHandleCreated) return;
         try { BeginInvoke(action); }
         catch (InvalidOperationException) { }
-        catch (ObjectDisposedException) { }
     }
 
     private void SetBusy(bool busy) { runButton.Enabled = !busy; talkButton.Enabled = !busy; settingsButton.Enabled = !busy; stopButton.Enabled = busy; }
