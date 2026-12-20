@@ -711,13 +711,11 @@ internal sealed class MainForm : Form
         if (IsDisposed || !IsHandleCreated) return false;
         var detail = prompt.Replace("[confirm]", "", StringComparison.Ordinal)
             .Replace("Run it? [y/N]", "", StringComparison.Ordinal).Trim();
-        try
-        {
-            return (bool)Invoke(new Func<bool>(() =>
-                MessageBox.Show(this,
-                    $"Freefall requests permission for this action:\r\n\r\n{detail}\r\n\r\nAllow this one action?",
-                    "Confirm high-risk action", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes));
-        }
+        bool Ask()
+            => MessageBox.Show(this,
+                $"Freefall requests permission for this action:\r\n\r\n{detail}\r\n\r\nAllow this one action?",
+                "Confirm high-risk action", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+        try { return InvokeRequired ? (bool)Invoke(new Func<bool>(Ask)) : Ask(); }
         catch (InvalidOperationException) { return false; }
     }
 
